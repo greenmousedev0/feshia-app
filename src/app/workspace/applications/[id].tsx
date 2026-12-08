@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
 import { useLocalSearchParams } from 'expo-router'
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -8,18 +10,24 @@ import {
   useUpdateApplicationStatus,
 } from '@/api/applicationsApi'
 import type { ApplicationProcessingStatus } from '@/api/types'
+import { FormTextArea } from '@/components/forms/FormTextArea'
 import { RoleGuard } from '@/components/shared/RoleGuard'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { FormField } from '@/components/ui/FormField'
-import { TextArea } from '@/components/ui/Input'
 import { SelectModal } from '@/components/ui/SelectModal'
 import { EmptyState, LoadingState, ScreenHeader } from '@/components/ui/StateViews'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { formatDateTime } from '@/lib/utils'
 import { useAuth } from '@/store/authStore'
 import { colors } from '@/theme/tokens'
+
+const noteSchema = z.object({
+  notes: z.string().min(3, 'Enter an admission update note'),
+})
+
+type NoteValues = z.infer<typeof noteSchema>
 
 const STAGES: { label: string; value: ApplicationProcessingStatus }[] = [
   { label: 'Handover Accepted', value: 'Handover Accepted' },
@@ -42,11 +50,12 @@ export default function ApplicationDetailScreen() {
   const { user } = useAuth()
   const detailQuery = useApplicationDetail(id)
   const updateStatus = useUpdateApplicationStatus(id)
-  const addActivity = useAddApplicationActivity(
-    id,
-    detailQuery.data?.enquiry.id ?? '',
-  )
-  const [note, setNote] = useState('')
+  const addActivity = useAddApplicationActivity(id, detailQuery.data?.enquiry.id ?? '')
+
+  const form = useForm<NoteValues>({
+    resolver: zodResolver(noteSchema),
+    defaultValues: { notes: '' },
+  })
 
   if (detailQuery.isLoading) {
     return (
@@ -69,10 +78,22 @@ export default function ApplicationDetailScreen() {
 
   const { application, enquiry, activities } = detailQuery.data
 
+  const handlePostNote = async (values: NoteValues) => {
+    if (!user) return
+    await addActivity.mutateAsync({
+      type: 'NOTE',
+      notes: values.notes.trim(),
+      isInternal: false,
+      adminId: user.id,
+      adminName: user.name,
+    })
+    form.reset({ notes: '' })
+  }
+
   return (
     <RoleGuard allowedRoles={['APPLICATION_ADMIN', 'SUPER_ADMIN']}>
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.container}>
+        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <ScreenHeader eyebrow={enquiry.referenceNumber} title={enquiry.fullName} showBack />
 
           <Card>
@@ -107,25 +128,17 @@ export default function ApplicationDetailScreen() {
               <CardTitle>Log Admission Update</CardTitle>
             </CardHeader>
             <CardContent style={styles.form}>
-              <TextArea
+              <FormTextArea
+                control={form.control}
+                name="notes"
+                label="Student-Visible Note"
+                required
                 placeholder="Record document checklist, CAS status, or visa note..."
-                value={note}
-                onChangeText={setNote}
               />
               <Button
                 variant="accent"
                 loading={addActivity.isPending}
-                onPress={async () => {
-                  if (!user || !note.trim()) return
-                  await addActivity.mutateAsync({
-                    type: 'NOTE',
-                    notes: note.trim(),
-                    isInternal: false,
-                    adminId: user.id,
-                    adminName: user.name,
-                  })
-                  setNote('')
-                }}
+                onPress={() => form.handleSubmit(handlePostNote)()}
               >
                 Post Student-Visible Update
               </Button>

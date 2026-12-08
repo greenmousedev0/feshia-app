@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  FlatList,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -9,11 +10,11 @@ import {
   Text,
   View,
 } from 'react-native'
-import { AlertTriangle, Bot, Send, UserRoundCheck, X } from 'lucide-react-native'
+import { AlertTriangle, Bot, Send, X } from 'lucide-react-native'
 import { useUiStore } from '@/store/uiStore'
 import { colors, radii } from '@/theme/tokens'
-import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { ChatMessageBubble } from './ChatMessageBubble'
 
 const QUICK_PROMPTS = [
   'UK Master’s with WAEC English?',
@@ -51,11 +52,7 @@ export function AiChatbotSheet() {
   const handleSend = (text?: string) => {
     const query = (text ?? input).trim()
     if (!query) return
-    addChatMessage({
-      id: `user-${Date.now()}`,
-      role: 'user',
-      content: query,
-    })
+    addChatMessage({ id: `user-${Date.now()}`, role: 'user', content: query })
     setInput('')
 
     const reply = buildAssistantReply(query)
@@ -71,16 +68,8 @@ export function AiChatbotSheet() {
   }
 
   return (
-    <Modal
-      visible={isChatOpen}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={closeChat}
-    >
-      <KeyboardAvoidingView
-        style={styles.root}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+    <Modal visible={isChatOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeChat}>
+      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <View style={styles.botBadge}>
@@ -91,7 +80,7 @@ export function AiChatbotSheet() {
               <Text style={styles.headerSub}>Grounded study abroad guidance</Text>
             </View>
           </View>
-          <Pressable onPress={closeChat} hitSlop={8}>
+          <Pressable accessibilityLabel="Close AI assistant" onPress={closeChat} hitSlop={8}>
             <X size={22} color={colors.mutedForeground} />
           </Pressable>
         </View>
@@ -103,42 +92,20 @@ export function AiChatbotSheet() {
           </Text>
         </View>
 
-        <ScrollView contentContainerStyle={styles.messages}>
-          {chatMessages.map((msg) => {
-            const isUser = msg.role === 'user'
-            return (
-              <View
-                key={msg.id}
-                style={[styles.bubble, isUser ? styles.userBubble : styles.botBubble]}
-              >
-                <Text style={[styles.msgText, isUser && styles.userMsgText]}>{msg.content}</Text>
-                {msg.sources?.length ? (
-                  <View style={styles.sourcesWrap}>
-                    {msg.sources.map((s) => (
-                      <Text key={s.label} style={styles.sourceLabel}>
-                        Source: {s.label}
-                      </Text>
-                    ))}
-                  </View>
-                ) : null}
-                {msg.showConsultantCta ? (
-                  <Button
-                    size="sm"
-                    variant="accent"
-                    style={styles.ctaBtn}
-                    onPress={() => {
-                      closeChat()
-                      openEnquiryModal({ source: 'AI_CHATBOT' })
-                    }}
-                  >
-                    <UserRoundCheck size={14} color="#FFFFFF" />
-                    <Text style={styles.ctaBtnText}>Talk to a Consultant</Text>
-                  </Button>
-                ) : null}
-              </View>
-            )
-          })}
-        </ScrollView>
+        <FlatList
+          data={chatMessages}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.messages}
+          renderItem={({ item }) => (
+            <ChatMessageBubble
+              msg={item}
+              onTalkToConsultant={() => {
+                closeChat()
+                openEnquiryModal({ source: 'AI_CHATBOT' })
+              }}
+            />
+          )}
+        />
 
         <View style={styles.quickWrap}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickScroll}>
@@ -158,7 +125,7 @@ export function AiChatbotSheet() {
             onChangeText={setInput}
             onSubmitEditing={() => handleSend()}
           />
-          <Pressable style={styles.sendBtn} onPress={() => handleSend()}>
+          <Pressable accessibilityLabel="Send message" style={styles.sendBtn} onPress={() => handleSend()}>
             <Send size={18} color="#FFFFFF" />
           </Pressable>
         </View>
@@ -168,10 +135,7 @@ export function AiChatbotSheet() {
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
+  root: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -180,11 +144,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     backgroundColor: colors.primary,
   },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   botBadge: {
     width: 34,
     height: 34,
@@ -193,15 +153,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  headerSub: {
-    fontSize: 11,
-    color: '#CBD5E1',
-  },
+  headerTitle: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
+  headerSub: { fontSize: 11, color: '#CBD5E1' },
   disclaimer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -212,67 +165,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.warningBorder,
   },
-  disclaimerText: {
-    flex: 1,
-    fontSize: 11,
-    color: colors.warning,
-  },
-  messages: {
-    padding: 16,
-    gap: 12,
-  },
-  bubble: {
-    maxWidth: '88%',
-    borderRadius: radii.xl,
-    padding: 14,
-    gap: 8,
-  },
-  userBubble: {
-    alignSelf: 'flex-end',
-    backgroundColor: colors.primary,
-  },
-  botBubble: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  msgText: {
-    fontSize: 13.5,
-    lineHeight: 20,
-    color: colors.foreground,
-  },
-  userMsgText: {
-    color: '#FFFFFF',
-  },
-  sourcesWrap: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: 6,
-  },
-  sourceLabel: {
-    fontSize: 11,
-    color: colors.accent,
-    fontWeight: '600',
-  },
-  ctaBtn: {
-    alignSelf: 'flex-start',
-  },
-  ctaBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '600',
-  },
+  disclaimerText: { flex: 1, fontSize: 11, color: colors.warning },
+  messages: { padding: 16, gap: 12 },
   quickWrap: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
     backgroundColor: colors.card,
     paddingVertical: 8,
   },
-  quickScroll: {
-    paddingHorizontal: 14,
-    gap: 8,
-  },
+  quickScroll: { paddingHorizontal: 14, gap: 8 },
   quickChip: {
     backgroundColor: colors.secondary,
     borderRadius: radii.full,
@@ -281,11 +182,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#FBCFE8',
   },
-  quickText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.secondaryForeground,
-  },
+  quickText: { fontSize: 12, fontWeight: '600', color: colors.secondaryForeground },
   composer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -297,9 +194,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  input: {
-    flex: 1,
-  },
+  input: { flex: 1 },
   sendBtn: {
     width: 42,
     height: 42,

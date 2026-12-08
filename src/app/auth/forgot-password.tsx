@@ -1,19 +1,30 @@
 import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
 import { useRouter } from 'expo-router'
 import { CheckCircle2 } from 'lucide-react-native'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { FormInput } from '@/components/forms/FormInput'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
-import { FormField } from '@/components/ui/FormField'
-import { Input } from '@/components/ui/Input'
 import { ScreenHeader } from '@/components/ui/StateViews'
 import { colors, radii } from '@/theme/tokens'
 
+const forgotSchema = z.object({
+  email: z.string().email('Enter a valid email address'),
+})
+
+type ForgotValues = z.infer<typeof forgotSchema>
+
 export default function ForgotPasswordScreen() {
   const router = useRouter()
-  const [email, setEmail] = useState('')
-  const [sent, setSent] = useState(false)
+  const [sentEmail, setSentEmail] = useState<string | null>(null)
+  const form = useForm<ForgotValues>({
+    resolver: zodResolver(forgotSchema),
+    defaultValues: { email: '' },
+  })
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -27,12 +38,12 @@ export default function ForgotPasswordScreen() {
 
         <Card>
           <CardContent style={styles.body}>
-            {sent ? (
+            {sentEmail ? (
               <View style={styles.sentBox}>
                 <CheckCircle2 size={32} color={colors.success} />
                 <Text style={styles.sentTitle}>Reset Link Dispatched</Text>
                 <Text style={styles.sentSub}>
-                  If an account exists for {email}, password reset instructions have been sent.
+                  If an account exists for {sentEmail}, password reset instructions have been sent.
                 </Text>
                 <Button variant="primary" onPress={() => router.replace('/auth/login')}>
                   Back to Sign In
@@ -40,19 +51,18 @@ export default function ForgotPasswordScreen() {
               </View>
             ) : (
               <View style={styles.form}>
-                <FormField label="Registered Email">
-                  <Input
-                    placeholder="you@example.com"
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    value={email}
-                    onChangeText={setEmail}
-                  />
-                </FormField>
+                <FormInput
+                  control={form.control}
+                  name="email"
+                  label="Registered Email"
+                  required
+                  placeholder="you@example.com"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
                 <Button
                   variant="accent"
-                  disabled={!email.includes('@')}
-                  onPress={() => setSent(true)}
+                  onPress={() => form.handleSubmit((v) => setSentEmail(v.email))()}
                 >
                   Send Reset Link
                 </Button>

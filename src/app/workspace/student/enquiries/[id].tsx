@@ -1,32 +1,42 @@
-import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
 import { useLocalSearchParams } from 'expo-router'
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { usePostStudentFollowUp, useStudentEnquiryDetail } from '@/api/studentApi'
+import { FormTextArea } from '@/components/forms/FormTextArea'
 import { RoleGuard } from '@/components/shared/RoleGuard'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
-import { FormField } from '@/components/ui/FormField'
-import { TextArea } from '@/components/ui/Input'
 import { EmptyState, LoadingState, ScreenHeader } from '@/components/ui/StateViews'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { formatDateTime } from '@/lib/utils'
 import { useAuth } from '@/store/authStore'
 import { colors } from '@/theme/tokens'
 
+const followUpSchema = z.object({
+  message: z.string().min(3, 'Enter a follow-up message for your advisor'),
+})
+
+type FollowUpValues = z.infer<typeof followUpSchema>
+
 export default function StudentEnquiryDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const { user } = useAuth()
-  const [message, setMessage] = useState('')
   const detailQuery = useStudentEnquiryDetail(user?.id ?? '', id ?? '')
   const followUpMutation = usePostStudentFollowUp(user?.id ?? '', id ?? '')
 
-  const handleFollowUp = async () => {
-    if (!message.trim()) return
+  const form = useForm<FollowUpValues>({
+    resolver: zodResolver(followUpSchema),
+    defaultValues: { message: '' },
+  })
+
+  const handleFollowUp = async (values: FollowUpValues) => {
     try {
-      await followUpMutation.mutateAsync(message.trim())
-      setMessage('')
+      await followUpMutation.mutateAsync(values.message.trim())
+      form.reset({ message: '' })
       Alert.alert('Sent', 'Your follow-up message has been logged for your advisor.')
     } catch (err) {
       Alert.alert('Error', err instanceof Error ? err.message : 'Unable to send follow-up')
@@ -36,7 +46,7 @@ export default function StudentEnquiryDetailScreen() {
   return (
     <RoleGuard allowedRoles={['REGISTERED_STUDENT']}>
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.container}>
+        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <ScreenHeader eyebrow="Student Enquiry" title="Enquiry Status" showBack />
 
           {detailQuery.isLoading ? (
@@ -92,17 +102,17 @@ export default function StudentEnquiryDetailScreen() {
                   <CardTitle>Send Follow-Up Note</CardTitle>
                 </CardHeader>
                 <CardContent style={styles.followForm}>
-                  <FormField label="Message to Advisor">
-                    <TextArea
-                      placeholder="Ask a question or upload an update note..."
-                      value={message}
-                      onChangeText={setMessage}
-                    />
-                  </FormField>
+                  <FormTextArea
+                    control={form.control}
+                    name="message"
+                    label="Message to Advisor"
+                    required
+                    placeholder="Ask a question or upload an update note..."
+                  />
                   <Button
                     variant="accent"
                     loading={followUpMutation.isPending}
-                    onPress={handleFollowUp}
+                    onPress={() => form.handleSubmit(handleFollowUp)()}
                   >
                     Send Follow-Up
                   </Button>

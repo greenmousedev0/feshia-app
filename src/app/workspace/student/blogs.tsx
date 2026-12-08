@@ -1,43 +1,28 @@
-import { useState } from 'react'
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useCreateStudentBlog, useStudentBlogs } from '@/api/studentApi'
 import { RoleGuard } from '@/components/shared/RoleGuard'
 import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
-import { FormField } from '@/components/ui/FormField'
-import { Input, TextArea } from '@/components/ui/Input'
 import { LoadingState, ScreenHeader } from '@/components/ui/StateViews'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { useAuth } from '@/store/authStore'
 import { colors } from '@/theme/tokens'
+import { StudentBlogForm, type StudentBlogFormValues } from './_components/StudentBlogForm'
 
 export default function StudentBlogsScreen() {
   const { user } = useAuth()
   const blogsQuery = useStudentBlogs(user?.id ?? '')
   const createMutation = useCreateStudentBlog(user?.id ?? '', user?.name ?? 'Student')
 
-  const [title, setTitle] = useState('')
-  const [category, setCategory] = useState('Student Life')
-  const [excerpt, setExcerpt] = useState('')
-  const [content, setContent] = useState('')
-
-  const submitBlog = async (submitForReview: boolean) => {
-    if (!title.trim() || !content.trim()) {
-      Alert.alert('Missing Fields', 'Please provide a title and article body.')
-      return
-    }
+  const handleSubmit = async (values: StudentBlogFormValues, submitForReview: boolean) => {
     await createMutation.mutateAsync({
-      title: title.trim(),
-      category: category.trim() || 'Student Life',
-      excerpt: excerpt.trim() || content.slice(0, 120),
-      content: content.trim(),
+      title: values.title.trim(),
+      category: values.category.trim(),
+      excerpt: values.excerpt?.trim() || values.content.slice(0, 120),
+      content: values.content.trim(),
       submitForReview,
     })
-    setTitle('')
-    setExcerpt('')
-    setContent('')
     Alert.alert(
       submitForReview ? 'Submitted for Moderation' : 'Draft Saved',
       submitForReview
@@ -49,46 +34,10 @@ export default function StudentBlogsScreen() {
   return (
     <RoleGuard allowedRoles={['REGISTERED_STUDENT']}>
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.container}>
+        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <ScreenHeader eyebrow="Student Stories" title="My Blogs" showBack />
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Write a Study Abroad Story</CardTitle>
-            </CardHeader>
-            <CardContent style={styles.form}>
-              <FormField label="Article Title" required>
-                <Input placeholder="e.g. Preparing My UK CAS & Visa Interview" value={title} onChangeText={setTitle} />
-              </FormField>
-              <FormField label="Category">
-                <Input value={category} onChangeText={setCategory} />
-              </FormField>
-              <FormField label="Short Excerpt">
-                <Input placeholder="One-sentence summary..." value={excerpt} onChangeText={setExcerpt} />
-              </FormField>
-              <FormField label="Story Content" required>
-                <TextArea placeholder="Share your experience..." value={content} onChangeText={setContent} />
-              </FormField>
-              <View style={styles.actions}>
-                <Button
-                  variant="outline"
-                  style={styles.flexBtn}
-                  loading={createMutation.isPending}
-                  onPress={() => submitBlog(false)}
-                >
-                  Save Draft
-                </Button>
-                <Button
-                  variant="accent"
-                  style={styles.flexBtn}
-                  loading={createMutation.isPending}
-                  onPress={() => submitBlog(true)}
-                >
-                  Submit Review
-                </Button>
-              </View>
-            </CardContent>
-          </Card>
+          <StudentBlogForm isPending={createMutation.isPending} onSubmit={handleSubmit} />
 
           <Card>
             <CardHeader>
@@ -122,9 +71,6 @@ export default function StudentBlogsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   container: { padding: 16, paddingBottom: 36, gap: 14 },
-  form: { gap: 12 },
-  actions: { flexDirection: 'row', gap: 10 },
-  flexBtn: { flex: 1 },
   list: { gap: 10 },
   blogBox: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, gap: 6 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

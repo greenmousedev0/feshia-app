@@ -1,4 +1,4 @@
-import { Controller, useForm } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useRouter } from 'expo-router'
@@ -7,11 +7,10 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getDashboardRouteForRole, useLogin } from '@/api/authApi'
 import { mockUsers } from '@/api/mockDb'
+import { FormInput } from '@/components/forms/FormInput'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
-import { FormField } from '@/components/ui/FormField'
-import { Input } from '@/components/ui/Input'
 import { ScreenHeader } from '@/components/ui/StateViews'
 import { useAuth } from '@/store/authStore'
 import { colors, radii } from '@/theme/tokens'
@@ -66,35 +65,23 @@ export default function LoginScreen() {
             <CardDescription>Use your registered email or choose a demo role below.</CardDescription>
           </CardHeader>
           <CardContent style={styles.form}>
-            <Controller
+            <FormInput
               control={form.control}
               name="email"
-              render={({ field }) => (
-                <FormField label="Email Address" required error={form.formState.errors.email?.message}>
-                  <Input
-                    placeholder="you@feshia.com"
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    value={field.value}
-                    onChangeText={field.onChange}
-                  />
-                </FormField>
-              )}
+              label="Email Address"
+              required
+              placeholder="you@feshia.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
             />
-
-            <Controller
+            <FormInput
               control={form.control}
               name="password"
-              render={({ field }) => (
-                <FormField label="Password" required error={form.formState.errors.password?.message}>
-                  <Input
-                    placeholder="••••••••"
-                    secureTextEntry
-                    value={field.value}
-                    onChangeText={field.onChange}
-                  />
-                </FormField>
-              )}
+              label="Password"
+              required
+              placeholder="••••••••"
+              secureTextEntry
             />
 
             <View style={styles.linksRow}>

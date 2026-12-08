@@ -1,16 +1,27 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
 import { Alert, ScrollView, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useUpdateAccountProfile } from '@/api/notificationsApi'
 import { useStudentProfile, useUpdateStudentProfile } from '@/api/studentApi'
-import { RoleGuard } from '@/components/shared/RoleGuard'
+import { FormInput } from '@/components/forms/FormInput'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
-import { FormField } from '@/components/ui/FormField'
-import { Input } from '@/components/ui/Input'
 import { ScreenHeader } from '@/components/ui/StateViews'
 import { useAuth } from '@/store/authStore'
 import { colors } from '@/theme/tokens'
+
+const profileSchema = z.object({
+  name: z.string().min(2, 'Name is required'),
+  email: z.string().email(),
+  phone: z.string().min(6, 'Phone number is required'),
+  educationLevel: z.string().optional(),
+  studyInterest: z.string().optional(),
+})
+
+type ProfileValues = z.infer<typeof profileSchema>
 
 export default function WorkspaceProfileScreen() {
   const { user, login } = useAuth()
@@ -19,31 +30,44 @@ export default function WorkspaceProfileScreen() {
   const studentProfileQuery = useStudentProfile(isStudent ? user.id : '')
   const studentMutation = useUpdateStudentProfile(user?.id ?? '')
 
-  const [name, setName] = useState(user?.name ?? '')
-  const [phone, setPhone] = useState(user?.phone ?? '')
-  const [educationLevel, setEducationLevel] = useState('')
-  const [studyInterest, setStudyInterest] = useState('')
+  const form = useForm<ProfileValues>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: {
+      name: user?.name ?? '',
+      email: user?.email ?? '',
+      phone: user?.phone ?? '',
+      educationLevel: '',
+      studyInterest: '',
+    },
+  })
 
   useEffect(() => {
     if (user) {
-      setName(user.name)
-      setPhone(user.phone)
+      form.reset({
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        educationLevel: studentProfileQuery.data?.profile?.educationLevel ?? '',
+        studyInterest: studentProfileQuery.data?.profile?.studyInterest ?? '',
+      })
     }
-  }, [user])
+  }, [user, studentProfileQuery.data, form])
 
-  useEffect(() => {
-    if (studentProfileQuery.data?.profile) {
-      setEducationLevel(studentProfileQuery.data.profile.educationLevel)
-      setStudyInterest(studentProfileQuery.data.profile.studyInterest)
-    }
-  }, [studentProfileQuery.data])
-
-  const saveAccount = async () => {
+  const onSave = async (values: ProfileValues) => {
     if (!user) return
     try {
-      const updated = await accountMutation.mutateAsync({ userId: user.id, name, phone })
+      const updated = await accountMutation.mutateAsync({
+        userId: user.id,
+        name: values.name,
+        phone: values.phone,
+      })
       if (isStudent) {
-        await studentMutation.mutateAsync({ name, phone, educationLevel, studyInterest })
+        await studentMutation.mutateAsync({
+          name: values.name,
+          phone: values.phone,
+          educationLevel: values.educationLevel ?? '',
+          studyInterest: values.studyInterest ?? '',
+        })
       }
       login(updated)
       Alert.alert('Saved', 'Your profile details have been updated.')
@@ -53,57 +77,43 @@ export default function WorkspaceProfileScreen() {
   }
 
   return (
-    <RoleGuard
-      allowedRoles={[
-        'REGISTERED_STUDENT',
-        'CUSTOMER_REP',
-        'APPLICATION_ADMIN',
-        'ARTICLE_ADMIN',
-        'SUPER_ADMIN',
-      ]}
-    >
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.container}>
-          <ScreenHeader eyebrow={user?.role} title="Account Profile" showBack />
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <ScreenHeader eyebrow={user?.role} title="Account Profile" showBack />
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Personal Details</CardTitle>
-            </CardHeader>
-            <CardContent style={styles.form}>
-              <FormField label="Full Name">
-                <Input value={name} onChangeText={setName} />
-              </FormField>
-              <FormField label="Email Address">
-                <Input value={user?.email ?? ''} editable={false} />
-              </FormField>
-              <FormField label="Phone Number">
-                <Input value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-              </FormField>
+        <Card>
+          <CardHeader>
+            <CardTitle>Personal Details</CardTitle>
+          </CardHeader>
+          <CardContent style={styles.form}>
+            <FormInput control={form.control} name="name" label="Full Name" required />
+            <FormInput control={form.control} name="email" label="Email Address" editable={false} />
+            <FormInput
+              control={form.control}
+              name="phone"
+              label="Phone Number"
+              required
+              keyboardType="phone-pad"
+            />
 
-              {isStudent ? (
-                <>
-                  <FormField label="Education Level">
-                    <Input value={educationLevel} onChangeText={setEducationLevel} />
-                  </FormField>
-                  <FormField label="Study Interest">
-                    <Input value={studyInterest} onChangeText={setStudyInterest} />
-                  </FormField>
-                </>
-              ) : null}
+            {isStudent ? (
+              <>
+                <FormInput control={form.control} name="educationLevel" label="Education Level" />
+                <FormInput control={form.control} name="studyInterest" label="Study Interest" />
+              </>
+            ) : null}
 
-              <Button
-                variant="accent"
-                loading={accountMutation.isPending || studentMutation.isPending}
-                onPress={saveAccount}
-              >
-                Save Changes
-              </Button>
-            </CardContent>
-          </Card>
-        </ScrollView>
-      </SafeAreaView>
-    </RoleGuard>
+            <Button
+              variant="accent"
+              loading={accountMutation.isPending || studentMutation.isPending}
+              onPress={() => form.handleSubmit(onSave)()}
+            >
+              Save Changes
+            </Button>
+          </CardContent>
+        </Card>
+      </ScrollView>
+    </SafeAreaView>
   )
 }
 
