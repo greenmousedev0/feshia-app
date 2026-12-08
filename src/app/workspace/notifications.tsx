@@ -41,11 +41,11 @@ export default function NotificationsScreen() {
               <Button
                 size="sm"
                 variant="outline"
+                icon={<CheckCheck size={14} color={colors.foreground} />}
                 loading={markAll.isPending}
                 onPress={() => markAll.mutate()}
               >
-                <CheckCheck size={14} color={colors.foreground} />
-                <Text style={styles.markAllText}>Mark all</Text>
+                Mark all
               </Button>
             }
           />
@@ -80,12 +80,11 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 16, paddingBottom: 32, gap: 12 },
-  markAllText: { fontSize: 12, fontWeight: '600', color: colors.foreground },
+  container: { padding: 20, paddingBottom: 36, gap: 16 },
   unreadCard: { borderColor: '#F9A8D4', backgroundColor: '#FFF9FC' },
-  body: { paddingTop: 14, gap: 6 },
+  body: { paddingTop: 18, gap: 8 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   date: { fontSize: 11.5, color: colors.mutedForeground },
-  title: { fontSize: 14.5, fontWeight: '700', color: colors.foreground },
-  msg: { fontSize: 13, lineHeight: 18, color: colors.mutedForeground },
+  title: { fontSize: 15, fontWeight: '700', color: colors.foreground },
+  msg: { fontSize: 13.5, lineHeight: 19, color: colors.mutedForeground },
 })

@@ -8,6 +8,7 @@ import { getDashboardRouteForRole, useLogin } from '@/api/authApi'
 import { mockUsers } from '@/api/mockDb'
 import { FormInput } from '@/components/forms/FormInput'
 import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
+import { BrandLogo } from '@/components/shared/BrandLogo'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -51,6 +52,7 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAwareScreen>
+      <BrandLogo compact />
       <ScreenHeader
         eyebrow="FESHIA Authentication"
         title="Sign In"

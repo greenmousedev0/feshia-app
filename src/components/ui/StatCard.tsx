@@ -22,7 +22,7 @@ export function StatCard({
             {label}
           </Text>
           <View style={styles.iconWrap}>
-            <Icon size={16} color={colors.accent} />
+            <Icon size={17} color={colors.accent} />
           </View>
         </View>
         <Text style={styles.value}>{value}</Text>
@@ -38,10 +38,10 @@ const styles = StyleSheet.create({
     minWidth: '46%',
   },
   content: {
-    padding: 14,
-    paddingTop: 14,
-    paddingBottom: 14,
-    gap: 6,
+    padding: 16,
+    paddingTop: 16,
+    paddingBottom: 16,
+    gap: 8,
   },
   topRow: {
     flexDirection: 'row',
@@ -51,25 +51,25 @@ const styles = StyleSheet.create({
   },
   label: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '600',
     color: colors.mutedForeground,
   },
   iconWrap: {
-    width: 30,
-    height: 30,
-    borderRadius: radii.md,
+    width: 34,
+    height: 34,
+    borderRadius: radii.lg,
     backgroundColor: colors.secondary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   value: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: '800',
     color: colors.foreground,
   },
   hint: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: colors.mutedForeground,
   },
 })

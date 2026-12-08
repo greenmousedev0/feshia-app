@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getDashboardRouteForRole } from '@/api/authApi'
 import { mockUsers } from '@/api/mockDb'
+import { BrandLogo } from '@/components/shared/BrandLogo'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { ScreenHeader } from '@/components/ui/StateViews'
@@ -21,6 +22,7 @@ export default function PortalScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.container}>
+        <BrandLogo compact />
         <ScreenHeader
           eyebrow="Student & Staff Portal"
           title={isAuthenticated ? 'Your Workspace' : 'FESHIA Portal'}
@@ -42,11 +44,12 @@ export default function PortalScreen() {
               </CardDescription>
             </CardHeader>
             <CardContent style={styles.authBtns}>
-              <Button variant="accent" onPress={() => router.push('/auth/login')}>
+              <Button variant="accent" fullWidth onPress={() => router.push('/auth/login')}>
                 Sign In with Email
               </Button>
               <Button
                 variant="outline"
+                fullWidth
                 onPress={() =>
                   router.push({
                     pathname: '/auth/register',
@@ -74,6 +77,6 @@ export default function PortalScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 16, paddingBottom: 36, gap: 16 },
-  authBtns: { gap: 10 },
+  container: { padding: 20, paddingBottom: 40, gap: 18 },
+  authBtns: { gap: 12 },
 })

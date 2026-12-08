@@ -14,7 +14,7 @@
     "android": {
       "package": "com.greenmousedev0.feshia",
       "adaptiveIcon": {
-        "backgroundColor": "#FAF9FB",
+        "backgroundColor": "#141419",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"

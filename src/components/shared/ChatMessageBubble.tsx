@@ -26,9 +26,14 @@ export function ChatMessageBubble({
         </View>
       ) : null}
       {msg.showConsultantCta ? (
-        <Button size="sm" variant="accent" style={styles.ctaBtn} onPress={onTalkToConsultant}>
-          <UserRoundCheck size={14} color="#FFFFFF" />
-          <Text style={styles.ctaBtnText}>Talk to a Consultant</Text>
+        <Button
+          size="sm"
+          variant="accent"
+          style={styles.ctaBtn}
+          icon={<UserRoundCheck size={14} color="#FFFFFF" />}
+          onPress={onTalkToConsultant}
+        >
+          Talk to a Consultant
         </Button>
       ) : null}
     </View>
@@ -36,7 +41,7 @@ export function ChatMessageBubble({
 }
 
 const styles = StyleSheet.create({
-  bubble: { maxWidth: '88%', borderRadius: radii.xl, padding: 14, gap: 8 },
+  bubble: { maxWidth: '88%', borderRadius: radii.xl, padding: 16, gap: 10 },
   userBubble: { alignSelf: 'flex-end', backgroundColor: colors.primary },
   botBubble: {
     alignSelf: 'flex-start',
@@ -44,10 +49,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  msgText: { fontSize: 13.5, lineHeight: 20, color: colors.foreground },
+  msgText: { fontSize: 14, lineHeight: 20, color: colors.foreground },
   userMsgText: { color: '#FFFFFF' },
-  sourcesWrap: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 6 },
-  sourceLabel: { fontSize: 11, color: colors.accent, fontWeight: '600' },
+  sourcesWrap: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8 },
+  sourceLabel: { fontSize: 11.5, color: colors.accent, fontWeight: '600' },
   ctaBtn: { alignSelf: 'flex-start' },
-  ctaBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
 })

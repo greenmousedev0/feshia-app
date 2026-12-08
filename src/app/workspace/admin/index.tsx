@@ -70,6 +70,8 @@ export default function SuperAdminDashboardScreen() {
                 ))}
                 <Button
                   variant="accent"
+                  fullWidth
+                  icon={<RefreshCw size={15} color="#FFFFFF" />}
                   loading={syncMutation.isPending}
                   onPress={async () => {
                     if (!user) return
@@ -77,8 +79,7 @@ export default function SuperAdminDashboardScreen() {
                     Alert.alert('Sync Complete', 'University cache refreshed across providers.')
                   }}
                 >
-                  <RefreshCw size={15} color="#FFFFFF" />
-                  <Text style={styles.btnText}>Trigger Manual Sync</Text>
+                  Trigger Manual Sync
                 </Button>
               </CardContent>
             </Card>
@@ -145,12 +146,11 @@ export default function SuperAdminDashboardScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 16, paddingBottom: 36, gap: 14 },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  list: { gap: 10 },
-  box: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, gap: 6 },
+  container: { padding: 20, paddingBottom: 40, gap: 18 },
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  list: { gap: 12 },
+  box: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, gap: 8 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  itemTitle: { fontSize: 14, fontWeight: '700', color: colors.foreground },
-  itemSub: { fontSize: 12, color: colors.mutedForeground },
-  btnText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '600' },
+  itemTitle: { fontSize: 14.5, fontWeight: '700', color: colors.foreground },
+  itemSub: { fontSize: 12.5, color: colors.mutedForeground },
 })

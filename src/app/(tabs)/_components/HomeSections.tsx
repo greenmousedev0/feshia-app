@@ -31,7 +31,7 @@ export function FeaturedUniversitiesSection({
               </View>
               <Text style={styles.uniName} numberOfLines={2}>{uni.name}</Text>
               <View style={styles.locRow}>
-                <MapPin size={13} color={colors.mutedForeground} />
+                <MapPin size={14} color={colors.mutedForeground} />
                 <Text style={styles.locText} numberOfLines={1}>
                   {uni.stateProvince ?? uni.country}
                 </Text>
@@ -91,7 +91,7 @@ export function LatestUpdatesSection({ blogs, events }: { blogs: BlogPost[]; eve
             </View>
             <Text style={styles.eventTitle}>{nextEvent.title}</Text>
             <Text style={styles.eventDesc} numberOfLines={2}>{nextEvent.description}</Text>
-            <Button size="sm" variant="outline" onPress={() => router.push(`/events/${nextEvent.id}`)}>
+            <Button size="sm" variant="outline" fullWidth onPress={() => router.push(`/events/${nextEvent.id}`)}>
               View Event Details
             </Button>
           </CardContent>
@@ -99,7 +99,7 @@ export function LatestUpdatesSection({ blogs, events }: { blogs: BlogPost[]; eve
       ) : null}
 
       {blogs.length > 0 ? (
-        <>
+        <View style={styles.blogsWrap}>
           <SectionHeader title="Admissions Guides" actionLabel="All articles" onViewAll={() => router.push('/blogs')} />
           {blogs.slice(0, 2).map((blog) => (
             <Pressable key={blog.id} onPress={() => router.push(`/blogs/${blog.slug}`)}>
@@ -112,7 +112,7 @@ export function LatestUpdatesSection({ blogs, events }: { blogs: BlogPost[]; eve
               </Card>
             </Pressable>
           ))}
-        </>
+        </View>
       ) : null}
     </View>
   )
@@ -130,7 +130,7 @@ function SectionHeader({
   return (
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionTitle}>{title}</Text>
-      <Pressable style={styles.linkRow} onPress={onViewAll}>
+      <Pressable style={styles.linkRow} onPress={onViewAll} hitSlop={8}>
         <Text style={styles.linkText}>{actionLabel}</Text>
         <ArrowRight size={14} color={colors.accent} />
       </Pressable>
@@ -139,41 +139,42 @@ function SectionHeader({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 12 },
+  section: { gap: 14 },
+  blogsWrap: { gap: 14, marginTop: 8 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sectionTitle: { fontSize: 17, fontWeight: '800', color: colors.foreground },
+  sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.foreground },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  linkText: { fontSize: 13, fontWeight: '600', color: colors.accent },
-  hList: { gap: 12, paddingRight: 8 },
-  uniCard: { width: 265 },
-  uniContent: { paddingTop: 14, gap: 10 },
-  uniTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
-  uniName: { fontSize: 15, fontWeight: '700', color: colors.foreground, minHeight: 40 },
-  locRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  locText: { fontSize: 12, color: colors.mutedForeground, flex: 1 },
-  uniBtns: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  linkText: { fontSize: 13.5, fontWeight: '700', color: colors.accent },
+  hList: { gap: 14, paddingRight: 8 },
+  uniCard: { width: 292 },
+  uniContent: { paddingTop: 18, gap: 12 },
+  uniTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  uniName: { fontSize: 16, fontWeight: '700', color: colors.foreground, minHeight: 44, lineHeight: 22 },
+  locRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  locText: { fontSize: 13, color: colors.mutedForeground, flex: 1 },
+  uniBtns: { flexDirection: 'row', gap: 10, marginTop: 4 },
   flexBtn: { flex: 1 },
   destGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   destCard: {
     width: '48%',
     backgroundColor: colors.card,
-    borderRadius: radii.xl,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.border,
     overflow: 'hidden',
   },
-  destImg: { width: '100%', height: 92 },
-  destBody: { padding: 12, gap: 4 },
+  destImg: { width: '100%', height: 104 },
+  destBody: { padding: 14, gap: 5 },
   destTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  destName: { fontSize: 14, fontWeight: '700', color: colors.foreground, flex: 1 },
-  destTag: { fontSize: 11.5, lineHeight: 16, color: colors.mutedForeground },
+  destName: { fontSize: 14.5, fontWeight: '700', color: colors.foreground, flex: 1 },
+  destTag: { fontSize: 12, lineHeight: 17, color: colors.mutedForeground },
   eventCard: { backgroundColor: colors.secondary, borderColor: '#FBCFE8' },
-  eventContent: { paddingTop: 14, gap: 8 },
+  eventContent: { paddingTop: 18, gap: 10 },
   eventBadgeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  eventDate: { fontSize: 12, fontWeight: '600', color: colors.secondaryForeground },
-  eventTitle: { fontSize: 16, fontWeight: '700', color: colors.foreground },
-  eventDesc: { fontSize: 13, lineHeight: 18, color: colors.mutedForeground },
-  blogContent: { paddingTop: 14, gap: 6 },
-  blogTitle: { fontSize: 15, fontWeight: '700', color: colors.foreground },
-  blogExcerpt: { fontSize: 12.5, lineHeight: 18, color: colors.mutedForeground },
+  eventDate: { fontSize: 12.5, fontWeight: '600', color: colors.secondaryForeground },
+  eventTitle: { fontSize: 17, fontWeight: '700', color: colors.foreground },
+  eventDesc: { fontSize: 13.5, lineHeight: 19, color: colors.mutedForeground },
+  blogContent: { paddingTop: 18, gap: 8 },
+  blogTitle: { fontSize: 15.5, fontWeight: '700', color: colors.foreground, lineHeight: 21 },
+  blogExcerpt: { fontSize: 13, lineHeight: 19, color: colors.mutedForeground },
 })

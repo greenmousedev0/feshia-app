@@ -54,20 +54,20 @@ export function LeadEmailCard({
           <Button
             size="sm"
             variant="accent"
-            style={styles.flexBtn}
+            fullWidth
             loading={isSending}
             onPress={() => form.handleSubmit(onSendEmail)()}
           >
-            Send Email + Invite
+            Send Email & Registration Link
           </Button>
           <Button
             size="sm"
             variant="outline"
-            style={styles.flexBtn}
+            fullWidth
             loading={isRegenerating}
             onPress={onRegenerate}
           >
-            Regenerate Link
+            Regenerate Invite Link
           </Button>
         </View>
       </CardContent>
@@ -76,8 +76,7 @@ export function LeadEmailCard({
 }
 
 const styles = StyleSheet.create({
-  form: { gap: 10 },
-  tokenText: { fontSize: 12, fontWeight: '600', color: colors.accent },
-  rowBtns: { flexDirection: 'row', gap: 8 },
-  flexBtn: { flex: 1 },
+  form: { gap: 12 },
+  tokenText: { fontSize: 12.5, fontWeight: '600', color: colors.accent },
+  rowBtns: { gap: 10, marginTop: 4 },
 })

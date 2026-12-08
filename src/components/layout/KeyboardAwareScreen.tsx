@@ -34,8 +34,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   content: {
-    padding: 16,
-    paddingBottom: 32,
-    gap: 14,
+    padding: 20,
+    paddingBottom: 40,
+    gap: 18,
   },
 })

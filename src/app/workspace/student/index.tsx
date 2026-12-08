@@ -50,7 +50,7 @@ export default function StudentDashboardScreen() {
                   style={styles.flexBtn}
                   onPress={() => router.push('/workspace/student/appointments')}
                 >
-                  Book Consultation
+                  Book Slot
                 </Button>
                 <Button
                   variant="outline"
@@ -79,6 +79,7 @@ export default function StudentDashboardScreen() {
                       <Button
                         size="sm"
                         variant="outline"
+                        fullWidth
                         onPress={() => router.push(`/workspace/student/enquiries/${enq.id}`)}
                       >
                         View Status & Follow Up
@@ -117,20 +118,20 @@ export default function StudentDashboardScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 16, paddingBottom: 32, gap: 14 },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  quickActions: { flexDirection: 'row', gap: 10 },
+  container: { padding: 20, paddingBottom: 40, gap: 18 },
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  quickActions: { flexDirection: 'row', gap: 12 },
   flexBtn: { flex: 1 },
-  list: { gap: 10 },
+  list: { gap: 12 },
   itemBox: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 10,
-    padding: 12,
-    gap: 6,
+    borderRadius: 12,
+    padding: 14,
+    gap: 8,
   },
   itemTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   ref: { fontSize: 12, fontWeight: '700', color: colors.mutedForeground },
-  itemTitle: { fontSize: 14.5, fontWeight: '700', color: colors.foreground },
-  itemSub: { fontSize: 12.5, color: colors.mutedForeground },
+  itemTitle: { fontSize: 15, fontWeight: '700', color: colors.foreground },
+  itemSub: { fontSize: 13, color: colors.mutedForeground },
 })

@@ -44,9 +44,13 @@ export function AiSearchResults({
             ))}
           </View>
 
-          <Button variant="accent" onPress={onTalkToConsultant}>
-            <UserRoundCheck size={16} color="#FFFFFF" />
-            <Text style={styles.btnText}>Talk to a Consultant</Text>
+          <Button
+            variant="accent"
+            fullWidth
+            icon={<UserRoundCheck size={16} color="#FFFFFF" />}
+            onPress={onTalkToConsultant}
+          >
+            Talk to a Consultant
           </Button>
         </CardContent>
       </Card>
@@ -68,7 +72,7 @@ export function AiSearchResults({
                 style={styles.flexBtn}
                 onPress={() => router.push(`/universities/${u.id}`)}
               >
-                View University
+                Details
               </Button>
               <Button size="sm" variant="accent" style={styles.flexBtn} onPress={() => onKnowMore(u)}>
                 Know More
@@ -82,7 +86,7 @@ export function AiSearchResults({
 }
 
 const styles = StyleSheet.create({
-  results: { gap: 14 },
+  results: { gap: 16 },
   disclaimer: {
     flexDirection: 'row',
     gap: 10,
@@ -91,12 +95,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.warningBorder,
     borderRadius: radii.lg,
-    padding: 12,
+    padding: 14,
   },
-  disclaimerText: { flex: 1, fontSize: 12, lineHeight: 17, color: colors.warning },
-  summaryContent: { gap: 14 },
-  summaryText: { fontSize: 13.5, lineHeight: 20, color: colors.foreground },
-  sourcesBox: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10, gap: 6 },
+  disclaimerText: { flex: 1, fontSize: 12.5, lineHeight: 18, color: colors.warning },
+  summaryContent: { gap: 16 },
+  summaryText: { fontSize: 14, lineHeight: 21, color: colors.foreground },
+  sourcesBox: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12, gap: 6 },
   sourcesTitle: {
     fontSize: 11,
     fontWeight: '700',
@@ -104,13 +108,12 @@ const styles = StyleSheet.create({
     color: colors.mutedForeground,
   },
   sourceRow: { gap: 2 },
-  sourceName: { fontSize: 12.5, fontWeight: '600', color: colors.accent },
-  sourceDate: { fontSize: 11, color: colors.mutedForeground },
-  btnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
-  uniBody: { paddingTop: 14, gap: 8 },
+  sourceName: { fontSize: 13, fontWeight: '600', color: colors.accent },
+  sourceDate: { fontSize: 11.5, color: colors.mutedForeground },
+  uniBody: { paddingTop: 18, gap: 10 },
   uniTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
-  uniTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.foreground },
-  uniOverview: { fontSize: 12.5, lineHeight: 18, color: colors.mutedForeground },
-  uniBtns: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  uniTitle: { flex: 1, fontSize: 15.5, fontWeight: '700', color: colors.foreground },
+  uniOverview: { fontSize: 13, lineHeight: 19, color: colors.mutedForeground },
+  uniBtns: { flexDirection: 'row', gap: 10, marginTop: 4 },
   flexBtn: { flex: 1 },
 })

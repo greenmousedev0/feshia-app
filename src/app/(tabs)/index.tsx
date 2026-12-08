@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router'
-import { Calendar, Sparkles } from 'lucide-react-native'
+import { ArrowRight, Sparkles } from 'lucide-react-native'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import {
@@ -11,7 +11,7 @@ import {
 } from '@/api/publicApi'
 import { LoadingState } from '@/components/ui/StateViews'
 import { useUiStore } from '@/store/uiStore'
-import { colors, radii } from '@/theme/tokens'
+import { colors } from '@/theme/tokens'
 import { HomeHero } from './_components/HomeHero'
 import {
   FeaturedUniversitiesSection,
@@ -77,14 +77,14 @@ export default function HomeScreen() {
         />
 
         <Pressable style={styles.aiBanner} onPress={() => router.push('/(tabs)/ai-search')}>
-          <Sparkles size={20} color="#FFFFFF" />
+          <Sparkles size={22} color="#FFFFFF" />
           <View style={styles.aiBannerText}>
             <Text style={styles.aiBannerTitle}>Try AI-Powered Deep Search</Text>
             <Text style={styles.aiBannerSub}>
               Ask natural-language questions about courses, tuition & visas
             </Text>
           </View>
-          <Calendar size={18} color="#F9A8D4" />
+          <ArrowRight size={18} color="#FCE7F3" />
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -93,16 +93,16 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 16, paddingBottom: 32, gap: 18 },
+  container: { padding: 20, paddingBottom: 36, gap: 24 },
   aiBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
     backgroundColor: colors.accent,
-    borderRadius: radii.xl,
-    padding: 16,
+    borderRadius: 18,
+    padding: 18,
   },
-  aiBannerText: { flex: 1, gap: 2 },
-  aiBannerTitle: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
-  aiBannerSub: { fontSize: 12, color: '#FCE7F3' },
+  aiBannerText: { flex: 1, gap: 3 },
+  aiBannerTitle: { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
+  aiBannerSub: { fontSize: 12.5, lineHeight: 18, color: '#FCE7F3' },
 })

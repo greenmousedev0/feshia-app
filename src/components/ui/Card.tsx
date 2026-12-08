@@ -61,6 +61,7 @@ export function CardContent({
 
 const styles = StyleSheet.create({
   card: {
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card,
@@ -68,24 +69,24 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   header: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 6,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 8,
     gap: 4,
   },
   title: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '700',
     color: colors.cardForeground,
   },
   description: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 13.5,
+    lineHeight: 20,
     color: colors.mutedForeground,
   },
   content: {
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-    paddingTop: 4,
+    paddingHorizontal: 18,
+    paddingBottom: 18,
+    paddingTop: 6,
   },
 })

@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Sparkles } from 'lucide-react-native'
-import { StyleSheet, Text } from 'react-native'
+import { StyleSheet } from 'react-native'
 import { useAiDeepSearch, type AiDeepSearchResult } from '@/api/publicApi'
 import { FormSelect } from '@/components/forms/FormSelect'
 import { FormTextArea } from '@/components/forms/FormTextArea'
@@ -75,11 +75,12 @@ export default function AiSearchScreen() {
           />
           <Button
             variant="accent"
+            fullWidth
+            icon={<Sparkles size={16} color="#FFFFFF" />}
             loading={searchMutation.isPending}
             onPress={() => form.handleSubmit(onSearch)()}
           >
-            <Sparkles size={16} color="#FFFFFF" />
-            <Text style={styles.btnText}>Run Deep Search</Text>
+            Run Deep Search
           </Button>
         </CardContent>
       </Card>
@@ -108,6 +109,5 @@ export default function AiSearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  formCard: { paddingTop: 14, gap: 14 },
-  btnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
+  formCard: { paddingTop: 18, gap: 16 },
 })

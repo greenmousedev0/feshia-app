@@ -27,7 +27,7 @@ export default function UniversitiesScreen() {
       <View style={styles.container}>
         <ScreenHeader
           eyebrow="Cached Global Directory"
-          title="University Directory"
+          title="Universities"
           description="Aggregated from Hipo, Univs, DEQAR & Edlink with source provenance."
         />
 
@@ -93,11 +93,11 @@ export default function UniversitiesScreen() {
                 <CardContent style={styles.cardBody}>
                   <View style={styles.cardTop}>
                     <Badge variant="outline">{item.country}</Badge>
-                    <Badge variant="secondary">{item.programmes.length} programmes</Badge>
+                    <Badge variant="secondary">{item.programmes.length} courses</Badge>
                   </View>
                   <Text style={styles.uniName}>{item.name}</Text>
                   <View style={styles.locRow}>
-                    <MapPin size={13} color={colors.mutedForeground} />
+                    <MapPin size={14} color={colors.mutedForeground} />
                     <Text style={styles.locText}>{item.stateProvince ?? item.country}</Text>
                   </View>
                   <Text style={styles.overview} numberOfLines={2}>
@@ -117,7 +117,7 @@ export default function UniversitiesScreen() {
                       style={styles.flexBtn}
                       onPress={() => router.push(`/universities/${item.id}`)}
                     >
-                      View University
+                      Details
                     </Button>
                     <Button
                       size="sm"
@@ -147,34 +147,31 @@ export default function UniversitiesScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  container: { flex: 1, paddingHorizontal: 16, paddingTop: 12 },
-  searchRow: { position: 'relative', justifyContent: 'center', marginBottom: 10 },
-  searchIcon: { position: 'absolute', left: 12, zIndex: 1 },
-  searchInput: { paddingLeft: 36 },
-  chipsWrap: { maxHeight: 42, marginBottom: 12 },
+  container: { flex: 1, paddingHorizontal: 20, paddingTop: 14 },
+  searchRow: { position: 'relative', justifyContent: 'center', marginBottom: 12 },
+  searchIcon: { position: 'absolute', left: 14, zIndex: 1 },
+  searchInput: { paddingLeft: 40 },
+  chipsWrap: { maxHeight: 46, marginBottom: 14 },
   chipsRow: { gap: 8, alignItems: 'center' },
   chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: radii.full,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  chipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  chipText: { fontSize: 12, fontWeight: '600', color: colors.mutedForeground },
+  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipText: { fontSize: 12.5, fontWeight: '600', color: colors.mutedForeground },
   chipTextActive: { color: '#FFFFFF' },
-  listContent: { gap: 12, paddingBottom: 24 },
-  cardBody: { paddingTop: 14, gap: 8 },
+  listContent: { gap: 16, paddingBottom: 28 },
+  cardBody: { paddingTop: 18, gap: 10 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  uniName: { fontSize: 16, fontWeight: '700', color: colors.foreground },
-  locRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  locText: { fontSize: 12, color: colors.mutedForeground },
-  overview: { fontSize: 13, lineHeight: 18, color: colors.mutedForeground },
+  uniName: { fontSize: 16.5, fontWeight: '700', color: colors.foreground, lineHeight: 22 },
+  locRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  locText: { fontSize: 12.5, color: colors.mutedForeground },
+  overview: { fontSize: 13.5, lineHeight: 19, color: colors.mutedForeground },
   sourcesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 6 },
   flexBtn: { flex: 1 },
 })
