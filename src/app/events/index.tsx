@@ -23,7 +23,7 @@ export default function EventsIndexScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
         <ScreenHeader
           eyebrow="Webinars & Fairs"

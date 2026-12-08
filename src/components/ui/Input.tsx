@@ -1,9 +1,16 @@
-import { StyleSheet, TextInput, type TextInputProps } from 'react-native'
+import { StyleSheet } from 'react-native'
+import {
+  Input as HeroInput,
+  TextArea as HeroTextArea,
+  type InputProps,
+  type TextAreaProps,
+} from 'heroui-native'
 import { colors, radii } from '@/theme/tokens'
 
-export function Input({ style, ...props }: TextInputProps) {
+export function Input({ style, ...props }: InputProps) {
   return (
-    <TextInput
+    <HeroInput
+      variant="primary"
       placeholderTextColor={colors.mutedForeground}
       style={[styles.input, style]}
       {...props}
@@ -11,11 +18,10 @@ export function Input({ style, ...props }: TextInputProps) {
   )
 }
 
-export function TextArea({ style, ...props }: TextInputProps) {
+export function TextArea({ style, ...props }: TextAreaProps) {
   return (
-    <TextInput
-      multiline
-      textAlignVertical="top"
+    <HeroTextArea
+      variant="primary"
       placeholderTextColor={colors.mutedForeground}
       style={[styles.input, styles.textarea, style]}
       {...props}
@@ -25,17 +31,14 @@ export function TextArea({ style, ...props }: TextInputProps) {
 
 const styles = StyleSheet.create({
   input: {
-    backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.input,
     borderRadius: radii.md,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
+    backgroundColor: colors.card,
     color: colors.foreground,
+    fontSize: 14,
   },
   textarea: {
     minHeight: 88,
-    paddingTop: 10,
   },
 })

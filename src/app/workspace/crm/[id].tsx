@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router'
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Alert, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import {
   useAddLeadActivity,
@@ -11,6 +11,7 @@ import {
   useUpdateLeadStatus,
 } from '@/api/crmApi'
 import type { LeadStatus } from '@/api/types'
+import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
 import { RoleGuard } from '@/components/shared/RoleGuard'
 import { Badge } from '@/components/ui/Badge'
 import { Card, CardContent } from '@/components/ui/Card'
@@ -71,102 +72,100 @@ export default function CrmLeadDetailScreen() {
 
   return (
     <RoleGuard allowedRoles={['CUSTOMER_REP', 'SUPER_ADMIN']}>
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <ScreenHeader eyebrow={lead.referenceNumber} title={lead.fullName} showBack />
+      <KeyboardAwareScreen>
+        <ScreenHeader eyebrow={lead.referenceNumber} title={lead.fullName} showBack />
 
-          <Card>
-            <CardContent style={styles.summary}>
-              <View style={styles.topRow}>
-                <StatusBadge status={lead.leadStatus} />
-                <StatusBadge status={lead.registrationStatus} />
-              </View>
-              <Text style={styles.meta}>Email: {lead.email}</Text>
-              <Text style={styles.meta}>Phone: {lead.countryCode} {lead.phone}</Text>
-              <Text style={styles.meta}>
-                Target: {lead.universityName ?? lead.destinationCountry} ({lead.studyLevel})
-              </Text>
-              <Text style={styles.meta}>Programme: {lead.programmeInterest}</Text>
+        <Card>
+          <CardContent style={styles.summary}>
+            <View style={styles.topRow}>
+              <StatusBadge status={lead.leadStatus} />
+              <StatusBadge status={lead.registrationStatus} />
+            </View>
+            <Text style={styles.meta}>Email: {lead.email}</Text>
+            <Text style={styles.meta}>Phone: {lead.countryCode} {lead.phone}</Text>
+            <Text style={styles.meta}>
+              Target: {lead.universityName ?? lead.destinationCountry} ({lead.studyLevel})
+            </Text>
+            <Text style={styles.meta}>Programme: {lead.programmeInterest}</Text>
 
-              {!locked ? (
-                <FormField label="Update Lead Status">
-                  <SelectModal
-                    title="Lead Status"
-                    value={lead.leadStatus}
-                    options={LEAD_STATUS_OPTIONS}
-                    onValueChange={async (val) => {
-                      if (!user) return
-                      try {
-                        await updateStatus.mutateAsync({
-                          leadStatus: val as LeadStatus,
-                          adminId: user.id,
-                          adminName: user.name,
-                        })
-                      } catch (err) {
-                        Alert.alert('Blocked', err instanceof Error ? err.message : 'Update failed')
-                      }
-                    }}
-                  />
-                </FormField>
-              ) : (
-                <Badge variant="info">Transferred — Owned by Application Admin</Badge>
-              )}
-            </CardContent>
-          </Card>
+            {!locked ? (
+              <FormField label="Update Lead Status">
+                <SelectModal
+                  title="Lead Status"
+                  value={lead.leadStatus}
+                  options={LEAD_STATUS_OPTIONS}
+                  onValueChange={async (val) => {
+                    if (!user) return
+                    try {
+                      await updateStatus.mutateAsync({
+                        leadStatus: val as LeadStatus,
+                        adminId: user.id,
+                        adminName: user.name,
+                      })
+                    } catch (err) {
+                      Alert.alert('Blocked', err instanceof Error ? err.message : 'Update failed')
+                    }
+                  }}
+                />
+              </FormField>
+            ) : (
+              <Badge variant="info">Transferred — Owned by Application Admin</Badge>
+            )}
+          </CardContent>
+        </Card>
 
-          <LeadEmailCard
-            invitation={invitation}
-            isSending={sendEmail.isPending}
-            isRegenerating={regenInvite.isPending}
-            onSendEmail={async (values) => {
+        <LeadEmailCard
+          invitation={invitation}
+          isSending={sendEmail.isPending}
+          isRegenerating={regenInvite.isPending}
+          onSendEmail={async (values) => {
+            if (!user) return
+            const res = await sendEmail.mutateAsync({
+              subject: values.subject,
+              body: values.body,
+              senderId: user.id,
+              senderName: user.name,
+            })
+            Alert.alert('Email Sent', `Invitation token ${res.invitation.token} attached.`)
+          }}
+          onRegenerate={async () => {
+            const inv = await regenInvite.mutateAsync()
+            Alert.alert('Regenerated', `New token: ${inv.token}`)
+          }}
+        />
+
+        {!locked && lead.leadStatus === 'Qualified' ? (
+          <LeadTransferCard
+            admins={adminsQuery.data ?? []}
+            isPending={transferLead.isPending}
+            onTransfer={async (values) => {
               if (!user) return
-              const res = await sendEmail.mutateAsync({
-                subject: values.subject,
-                body: values.body,
-                senderId: user.id,
-                senderName: user.name,
+              await transferLead.mutateAsync({
+                toAppAdminId: values.toAppAdminId,
+                handoverNotes: values.handoverNotes.trim(),
+                fromRepId: user.id,
+                fromRepName: user.name,
               })
-              Alert.alert('Email Sent', `Invitation token ${res.invitation.token} attached.`)
-            }}
-            onRegenerate={async () => {
-              const inv = await regenInvite.mutateAsync()
-              Alert.alert('Regenerated', `New token: ${inv.token}`)
+              Alert.alert('Transferred', 'Prospect handover sent to Application Admin.')
             }}
           />
+        ) : null}
 
-          {!locked && lead.leadStatus === 'Qualified' ? (
-            <LeadTransferCard
-              admins={adminsQuery.data ?? []}
-              isPending={transferLead.isPending}
-              onTransfer={async (values) => {
-                if (!user) return
-                await transferLead.mutateAsync({
-                  toAppAdminId: values.toAppAdminId,
-                  handoverNotes: values.handoverNotes.trim(),
-                  fromRepId: user.id,
-                  fromRepName: user.name,
-                })
-                Alert.alert('Transferred', 'Prospect handover sent to Application Admin.')
-              }}
-            />
-          ) : null}
-
-          <LeadActivityCard
-            activities={activities}
-            isPending={addActivity.isPending}
-            onAddActivity={async (values) => {
-              if (!user) return
-              await addActivity.mutateAsync({
-                type: values.type,
-                notes: values.notes.trim(),
-                isInternal: true,
-                adminId: user.id,
-                adminName: user.name,
-              })
-            }}
-          />
-        </ScrollView>
-      </SafeAreaView>
+        <LeadActivityCard
+          activities={activities}
+          isPending={addActivity.isPending}
+          onAddActivity={async (values) => {
+            if (!user) return
+            await addActivity.mutateAsync({
+              type: values.type,
+              notes: values.notes.trim(),
+              isInternal: true,
+              adminId: user.id,
+              adminName: user.name,
+            })
+          }}
+        />
+      </KeyboardAwareScreen>
     </RoleGuard>
   )
 }
@@ -174,7 +173,6 @@ export default function CrmLeadDetailScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   padded: { flex: 1, padding: 16 },
-  container: { padding: 16, paddingBottom: 36, gap: 14 },
   summary: { paddingTop: 14, gap: 8 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
   meta: { fontSize: 13, color: colors.foreground },

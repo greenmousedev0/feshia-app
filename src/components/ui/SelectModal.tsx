@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, ChevronDown, X } from 'lucide-react-native'
 import { colors, radii } from '@/theme/tokens'
 
@@ -22,6 +23,7 @@ export function SelectModal({
   title?: string
 }) {
   const [open, setOpen] = useState(false)
+  const insets = useSafeAreaInsets()
   const selected = options.find((o) => o.value === value)
 
   return (
@@ -35,10 +37,13 @@ export function SelectModal({
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-          <Pressable style={styles.sheet} onPress={() => {}}>
+          <Pressable
+            style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 20) }]}
+            onPress={() => {}}
+          >
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>{title}</Text>
-              <Pressable onPress={() => setOpen(false)} hitSlop={8}>
+              <Pressable accessibilityLabel="Close options" onPress={() => setOpen(false)} hitSlop={8}>
                 <X size={20} color={colors.mutedForeground} />
               </Pressable>
             </View>
@@ -83,25 +88,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 11,
   },
-  triggerText: {
-    flex: 1,
-    fontSize: 14,
-    color: colors.foreground,
-  },
-  placeholder: {
-    color: colors.mutedForeground,
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(20, 20, 25, 0.45)',
-    justifyContent: 'flex-end',
-  },
+  triggerText: { flex: 1, fontSize: 14, color: colors.foreground },
+  placeholder: { color: colors.mutedForeground },
+  backdrop: { flex: 1, backgroundColor: 'rgba(20, 20, 25, 0.45)', justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: colors.card,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: '65%',
-    paddingBottom: 24,
   },
   sheetHeader: {
     flexDirection: 'row',
@@ -112,11 +106,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
-  sheetTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.foreground,
-  },
+  sheetTitle: { fontSize: 16, fontWeight: '700', color: colors.foreground },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -126,15 +116,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.muted,
   },
-  optionActive: {
-    backgroundColor: colors.secondary,
-  },
-  optionText: {
-    fontSize: 14,
-    color: colors.foreground,
-  },
-  optionTextActive: {
-    fontWeight: '700',
-    color: colors.secondaryForeground,
-  },
+  optionActive: { backgroundColor: colors.secondary },
+  optionText: { fontSize: 14, color: colors.foreground },
+  optionTextActive: { fontWeight: '700', color: colors.secondaryForeground },
 })

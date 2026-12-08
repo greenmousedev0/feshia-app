@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
-import { colors, radii } from '@/theme/tokens'
+import { type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
+import { Chip, type ChipColor, type ChipVariant } from 'heroui-native'
 
 export type BadgeVariant =
   | 'default'
@@ -23,47 +23,35 @@ export function Badge({
   style?: StyleProp<ViewStyle>
   textStyle?: StyleProp<TextStyle>
 }) {
+  const { chipVariant, chipColor } = mapChipProps(variant)
+
   return (
-    <View style={[styles.base, variantStyles[variant], style]}>
-      <Text style={[styles.text, textStyles[variant], textStyle]} numberOfLines={1}>
+    <Chip variant={chipVariant} color={chipColor} size="sm" style={style}>
+      <Chip.Label style={textStyle} numberOfLines={1}>
         {children}
-      </Text>
-    </View>
+      </Chip.Label>
+    </Chip>
   )
 }
 
-const styles = StyleSheet.create({
-  base: {
-    alignSelf: 'flex-start',
-    borderRadius: radii.full,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
-  text: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-})
-
-const variantStyles: Record<BadgeVariant, ViewStyle> = {
-  default: { backgroundColor: colors.muted, borderColor: colors.border },
-  accent: { backgroundColor: colors.secondary, borderColor: '#FBCFE8' },
-  secondary: { backgroundColor: colors.secondary, borderColor: '#FBCFE8' },
-  outline: { backgroundColor: colors.card, borderColor: colors.border },
-  success: { backgroundColor: colors.successBg, borderColor: colors.successBorder },
-  warning: { backgroundColor: colors.warningBg, borderColor: colors.warningBorder },
-  destructive: { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
-  info: { backgroundColor: colors.infoBg, borderColor: colors.infoBorder },
-}
-
-const textStyles: Record<BadgeVariant, TextStyle> = {
-  default: { color: colors.foreground },
-  accent: { color: colors.secondaryForeground },
-  secondary: { color: colors.secondaryForeground },
-  outline: { color: colors.mutedForeground },
-  success: { color: colors.success },
-  warning: { color: colors.warning },
-  destructive: { color: colors.destructive },
-  info: { color: colors.info },
+function mapChipProps(variant: BadgeVariant): {
+  chipVariant: ChipVariant
+  chipColor: ChipColor
+} {
+  switch (variant) {
+    case 'accent':
+    case 'secondary':
+    case 'info':
+      return { chipVariant: 'soft', chipColor: 'accent' }
+    case 'outline':
+      return { chipVariant: 'tertiary', chipColor: 'default' }
+    case 'success':
+      return { chipVariant: 'soft', chipColor: 'success' }
+    case 'warning':
+      return { chipVariant: 'soft', chipColor: 'warning' }
+    case 'destructive':
+      return { chipVariant: 'soft', chipColor: 'danger' }
+    default:
+      return { chipVariant: 'soft', chipColor: 'default' }
+  }
 }

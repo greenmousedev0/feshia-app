@@ -1,19 +1,25 @@
 import { Tabs } from 'expo-router'
 import { Compass, GraduationCap, Home, Sparkles, UserCircle2 } from 'lucide-react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { colors } from '@/theme/tokens'
 
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets()
+  const bottomInset = Math.max(insets.bottom, 8)
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.mutedForeground,
         tabBarStyle: {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
-          height: 62,
-          paddingBottom: 8,
+          borderTopWidth: 1,
+          height: 56 + bottomInset,
+          paddingBottom: bottomInset,
           paddingTop: 6,
         },
         tabBarLabelStyle: {

@@ -1,6 +1,6 @@
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { Alert, StyleSheet, Text, View } from 'react-native'
 import { useCreateStudentBlog, useStudentBlogs } from '@/api/studentApi'
+import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
 import { RoleGuard } from '@/components/shared/RoleGuard'
 import { Badge } from '@/components/ui/Badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -33,44 +33,40 @@ export default function StudentBlogsScreen() {
 
   return (
     <RoleGuard allowedRoles={['REGISTERED_STUDENT']}>
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <ScreenHeader eyebrow="Student Stories" title="My Blogs" showBack />
+      <KeyboardAwareScreen>
+        <ScreenHeader eyebrow="Student Stories" title="My Blogs" showBack />
 
-          <StudentBlogForm isPending={createMutation.isPending} onSubmit={handleSubmit} />
+        <StudentBlogForm isPending={createMutation.isPending} onSubmit={handleSubmit} />
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Your Submissions</CardTitle>
-            </CardHeader>
-            <CardContent style={styles.list}>
-              {blogsQuery.isLoading ? (
-                <LoadingState label="Loading your blogs..." />
-              ) : (
-                (blogsQuery.data ?? []).map((b) => (
-                  <View key={b.id} style={styles.blogBox}>
-                    <View style={styles.topRow}>
-                      <Badge variant="outline">{b.category}</Badge>
-                      <StatusBadge status={b.status} />
-                    </View>
-                    <Text style={styles.blogTitle}>{b.title}</Text>
-                    {b.rejectionReason ? (
-                      <Text style={styles.reject}>Feedback: {b.rejectionReason}</Text>
-                    ) : null}
+        <Card>
+          <CardHeader>
+            <CardTitle>Your Submissions</CardTitle>
+          </CardHeader>
+          <CardContent style={styles.list}>
+            {blogsQuery.isLoading ? (
+              <LoadingState label="Loading your blogs..." />
+            ) : (
+              (blogsQuery.data ?? []).map((b) => (
+                <View key={b.id} style={styles.blogBox}>
+                  <View style={styles.topRow}>
+                    <Badge variant="outline">{b.category}</Badge>
+                    <StatusBadge status={b.status} />
                   </View>
-                ))
-              )}
-            </CardContent>
-          </Card>
-        </ScrollView>
-      </SafeAreaView>
+                  <Text style={styles.blogTitle}>{b.title}</Text>
+                  {b.rejectionReason ? (
+                    <Text style={styles.reject}>Feedback: {b.rejectionReason}</Text>
+                  ) : null}
+                </View>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      </KeyboardAwareScreen>
     </RoleGuard>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 16, paddingBottom: 36, gap: 14 },
   list: { gap: 10 },
   blogBox: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, gap: 6 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

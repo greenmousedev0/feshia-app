@@ -2,7 +2,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useLocalSearchParams } from 'expo-router'
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Alert, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import {
   useAddApplicationActivity,
@@ -11,6 +11,7 @@ import {
 } from '@/api/applicationsApi'
 import type { ApplicationProcessingStatus } from '@/api/types'
 import { FormTextArea } from '@/components/forms/FormTextArea'
+import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
 import { RoleGuard } from '@/components/shared/RoleGuard'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -92,77 +93,75 @@ export default function ApplicationDetailScreen() {
 
   return (
     <RoleGuard allowedRoles={['APPLICATION_ADMIN', 'SUPER_ADMIN']}>
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <ScreenHeader eyebrow={enquiry.referenceNumber} title={enquiry.fullName} showBack />
+      <KeyboardAwareScreen>
+        <ScreenHeader eyebrow={enquiry.referenceNumber} title={enquiry.fullName} showBack />
 
-          <Card>
-            <CardContent style={styles.body}>
-              <StatusBadge status={application.processingStatus} />
-              <Text style={styles.meta}>
-                {enquiry.universityName ?? enquiry.destinationCountry} · {enquiry.programmeInterest}
-              </Text>
-              <Text style={styles.sub}>Owner: {application.ownerAdminName}</Text>
+        <Card>
+          <CardContent style={styles.body}>
+            <StatusBadge status={application.processingStatus} />
+            <Text style={styles.meta}>
+              {enquiry.universityName ?? enquiry.destinationCountry} · {enquiry.programmeInterest}
+            </Text>
+            <Text style={styles.sub}>Owner: {application.ownerAdminName}</Text>
 
-              <FormField label="Processing Stage (13 Stages)">
-                <SelectModal
-                  title="Update Processing Stage"
-                  value={application.processingStatus}
-                  options={STAGES}
-                  onValueChange={async (val) => {
-                    if (!user) return
-                    await updateStatus.mutateAsync({
-                      processingStatus: val as ApplicationProcessingStatus,
-                      adminId: user.id,
-                      adminName: user.name,
-                    })
-                    Alert.alert('Updated', `Stage set to ${val}`)
-                  }}
-                />
-              </FormField>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Log Admission Update</CardTitle>
-            </CardHeader>
-            <CardContent style={styles.form}>
-              <FormTextArea
-                control={form.control}
-                name="notes"
-                label="Student-Visible Note"
-                required
-                placeholder="Record document checklist, CAS status, or visa note..."
+            <FormField label="Processing Stage (13 Stages)">
+              <SelectModal
+                title="Update Processing Stage"
+                value={application.processingStatus}
+                options={STAGES}
+                onValueChange={async (val) => {
+                  if (!user) return
+                  await updateStatus.mutateAsync({
+                    processingStatus: val as ApplicationProcessingStatus,
+                    adminId: user.id,
+                    adminName: user.name,
+                  })
+                  Alert.alert('Updated', `Stage set to ${val}`)
+                }}
               />
-              <Button
-                variant="accent"
-                loading={addActivity.isPending}
-                onPress={() => form.handleSubmit(handlePostNote)()}
-              >
-                Post Student-Visible Update
-              </Button>
-            </CardContent>
-          </Card>
+            </FormField>
+          </CardContent>
+        </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Activity Timeline</CardTitle>
-            </CardHeader>
-            <CardContent style={styles.list}>
-              {activities.map((a) => (
-                <View key={a.id} style={styles.actBox}>
-                  <View style={styles.topRow}>
-                    <Badge variant="outline">{a.type}</Badge>
-                    <Text style={styles.date}>{formatDateTime(a.createdAt)}</Text>
-                  </View>
-                  <Text style={styles.actText}>{a.notes}</Text>
+        <Card>
+          <CardHeader>
+            <CardTitle>Log Admission Update</CardTitle>
+          </CardHeader>
+          <CardContent style={styles.form}>
+            <FormTextArea
+              control={form.control}
+              name="notes"
+              label="Student-Visible Note"
+              required
+              placeholder="Record document checklist, CAS status, or visa note..."
+            />
+            <Button
+              variant="accent"
+              loading={addActivity.isPending}
+              onPress={() => form.handleSubmit(handlePostNote)()}
+            >
+              Post Student-Visible Update
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Activity Timeline</CardTitle>
+          </CardHeader>
+          <CardContent style={styles.list}>
+            {activities.map((a) => (
+              <View key={a.id} style={styles.actBox}>
+                <View style={styles.topRow}>
+                  <Badge variant="outline">{a.type}</Badge>
+                  <Text style={styles.date}>{formatDateTime(a.createdAt)}</Text>
                 </View>
-              ))}
-            </CardContent>
-          </Card>
-        </ScrollView>
-      </SafeAreaView>
+                <Text style={styles.actText}>{a.notes}</Text>
+              </View>
+            ))}
+          </CardContent>
+        </Card>
+      </KeyboardAwareScreen>
     </RoleGuard>
   )
 }
@@ -170,7 +169,6 @@ export default function ApplicationDetailScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   padded: { flex: 1, padding: 16 },
-  container: { padding: 16, paddingBottom: 36, gap: 14 },
   body: { paddingTop: 14, gap: 10 },
   meta: { fontSize: 14, fontWeight: '700', color: colors.foreground },
   sub: { fontSize: 12.5, color: colors.mutedForeground },

@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
+import { Card as HeroCard, Spinner } from 'heroui-native'
 import { ArrowLeft, Inbox } from 'lucide-react-native'
 import { colors, radii } from '@/theme/tokens'
 
 export function LoadingState({ label = 'Loading...' }: { label?: string }) {
   return (
     <View style={styles.centered}>
-      <ActivityIndicator size="large" color={colors.accent} />
+      <Spinner size="lg" color={colors.accent} />
       <Text style={styles.loadingText}>{label}</Text>
     </View>
   )
@@ -23,14 +24,14 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <View style={styles.emptyBox}>
+    <HeroCard variant="default" style={styles.emptyBox}>
       <View style={styles.emptyIcon}>
         <Inbox size={24} color={colors.accent} />
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyDesc}>{description}</Text>
       {action ? <View style={styles.emptyAction}>{action}</View> : null}
-    </View>
+    </HeroCard>
   )
 }
 
@@ -53,7 +54,12 @@ export function ScreenHeader({
       <View style={styles.headerTop}>
         <View style={styles.headerLeft}>
           {showBack ? (
-            <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={8}>
+            <Pressable
+              accessibilityLabel="Go back"
+              style={styles.backBtn}
+              onPress={() => router.back()}
+              hitSlop={8}
+            >
               <ArrowLeft size={18} color={colors.foreground} />
             </Pressable>
           ) : null}
@@ -78,15 +84,11 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 24,
   },
-  loadingText: {
-    fontSize: 13,
-    color: colors.mutedForeground,
-  },
+  loadingText: { fontSize: 13, color: colors.mutedForeground },
   emptyBox: {
-    backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radii.xl,
+    backgroundColor: colors.card,
     padding: 28,
     alignItems: 'center',
     gap: 8,
@@ -100,37 +102,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 4,
   },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.foreground,
-    textAlign: 'center',
-  },
-  emptyDesc: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.mutedForeground,
-    textAlign: 'center',
-  },
-  emptyAction: {
-    marginTop: 8,
-  },
-  header: {
-    gap: 6,
-    marginBottom: 16,
-  },
-  headerTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  headerLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
+  emptyTitle: { fontSize: 16, fontWeight: '700', color: colors.foreground, textAlign: 'center' },
+  emptyDesc: { fontSize: 13, lineHeight: 19, color: colors.mutedForeground, textAlign: 'center' },
+  emptyAction: { marginTop: 8 },
+  header: { gap: 6, marginBottom: 12 },
+  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  headerLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   backBtn: {
     width: 36,
     height: 36,
@@ -141,10 +118,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitles: {
-    flex: 1,
-    gap: 2,
-  },
+  headerTitles: { flex: 1, gap: 2 },
   eyebrow: {
     fontSize: 11,
     fontWeight: '700',
@@ -152,14 +126,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     color: colors.accent,
   },
-  title: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.foreground,
-  },
-  description: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.mutedForeground,
-  },
+  title: { fontSize: 22, fontWeight: '800', color: colors.foreground },
+  description: { fontSize: 13, lineHeight: 19, color: colors.mutedForeground },
 })

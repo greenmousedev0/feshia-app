@@ -39,7 +39,7 @@ export default function DestinationDetailScreen() {
   const shortCountry = destination.country.split(' (')[0]
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
         <ScreenHeader eyebrow="Destination Guide" title={destination.country} showBack />
 

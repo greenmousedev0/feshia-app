@@ -39,7 +39,7 @@ export default function EventDetailScreen() {
   const evt = eventQuery.data
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
         <ScreenHeader eyebrow="FESHIA Event" title={evt.title} showBack />
         <Image source={{ uri: evt.imageUrl }} style={styles.cover} contentFit="cover" />

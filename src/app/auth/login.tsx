@@ -3,11 +3,11 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useRouter } from 'expo-router'
 import { KeyRound } from 'lucide-react-native'
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'
 import { getDashboardRouteForRole, useLogin } from '@/api/authApi'
 import { mockUsers } from '@/api/mockDb'
 import { FormInput } from '@/components/forms/FormInput'
+import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -50,95 +50,91 @@ export default function LoginScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <ScreenHeader
-          eyebrow="FESHIA Authentication"
-          title="Sign In"
-          description="Access your Student Portal or FESHIA Administrative Workspace."
-          showBack
-        />
+    <KeyboardAwareScreen>
+      <ScreenHeader
+        eyebrow="FESHIA Authentication"
+        title="Sign In"
+        description="Access your Student Portal or FESHIA Administrative Workspace."
+        showBack
+      />
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Account Credentials</CardTitle>
-            <CardDescription>Use your registered email or choose a demo role below.</CardDescription>
-          </CardHeader>
-          <CardContent style={styles.form}>
-            <FormInput
-              control={form.control}
-              name="email"
-              label="Email Address"
-              required
-              placeholder="you@feshia.com"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-            />
-            <FormInput
-              control={form.control}
-              name="password"
-              label="Password"
-              required
-              placeholder="••••••••"
-              secureTextEntry
-            />
+      <Card>
+        <CardHeader>
+          <CardTitle>Account Credentials</CardTitle>
+          <CardDescription>Use your registered email or choose a demo role below.</CardDescription>
+        </CardHeader>
+        <CardContent style={styles.form}>
+          <FormInput
+            control={form.control}
+            name="email"
+            label="Email Address"
+            required
+            placeholder="you@feshia.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+          />
+          <FormInput
+            control={form.control}
+            name="password"
+            label="Password"
+            required
+            placeholder="••••••••"
+            secureTextEntry
+          />
 
-            <View style={styles.linksRow}>
-              <Pressable onPress={() => router.push('/auth/forgot-password')}>
-                <Text style={styles.accentLink}>Forgot password?</Text>
-              </Pressable>
-              <Pressable
-                onPress={() =>
-                  router.push({
-                    pathname: '/auth/register',
-                    params: { token: 'fsh-inv-daniel-2026' },
-                  })
-                }
-              >
-                <Text style={styles.mutedLink}>Have an invitation link?</Text>
-              </Pressable>
-            </View>
-
-            <Button
-              variant="accent"
-              loading={loginMutation.isPending}
-              onPress={() => form.handleSubmit(handleLogin)()}
+          <View style={styles.linksRow}>
+            <Pressable onPress={() => router.push('/auth/forgot-password')}>
+              <Text style={styles.accentLink}>Forgot password?</Text>
+            </Pressable>
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: '/auth/register',
+                  params: { token: 'fsh-inv-daniel-2026' },
+                })
+              }
             >
-              Sign In
-            </Button>
-          </CardContent>
-        </Card>
+              <Text style={styles.mutedLink}>Have an invitation link?</Text>
+            </Pressable>
+          </View>
 
-        <Card style={styles.demoCard}>
-          <CardHeader>
-            <View style={styles.demoTitleRow}>
-              <KeyRound size={17} color="#F472B6" />
-              <CardTitle style={styles.demoTitle}>Demo Role Accounts (1-Click)</CardTitle>
-            </View>
-          </CardHeader>
-          <CardContent style={styles.demoList}>
-            {mockUsers
-              .filter((u, idx, arr) => arr.findIndex((x) => x.role === u.role) === idx)
-              .map((u) => (
-                <Pressable key={u.id} style={styles.demoRow} onPress={() => quickLogin(u.email)}>
-                  <View style={styles.demoInfo}>
-                    <Text style={styles.demoName}>{u.name}</Text>
-                    <Text style={styles.demoEmail}>{u.email}</Text>
-                  </View>
-                  <Badge variant="accent">{u.role}</Badge>
-                </Pressable>
-              ))}
-          </CardContent>
-        </Card>
-      </ScrollView>
-    </SafeAreaView>
+          <Button
+            variant="accent"
+            loading={loginMutation.isPending}
+            onPress={() => form.handleSubmit(handleLogin)()}
+          >
+            Sign In
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card style={styles.demoCard}>
+        <CardHeader>
+          <View style={styles.demoTitleRow}>
+            <KeyRound size={17} color="#F472B6" />
+            <CardTitle style={styles.demoTitle}>Demo Role Accounts (1-Click)</CardTitle>
+          </View>
+        </CardHeader>
+        <CardContent style={styles.demoList}>
+          {mockUsers
+            .filter((u, idx, arr) => arr.findIndex((x) => x.role === u.role) === idx)
+            .map((u) => (
+              <Pressable key={u.id} style={styles.demoRow} onPress={() => quickLogin(u.email)}>
+                <View style={styles.demoInfo}>
+                  <Text style={styles.demoName}>{u.name}</Text>
+                  <Text style={styles.demoEmail}>{u.email}</Text>
+                </View>
+                <Badge variant="accent">{u.role}</Badge>
+              </Pressable>
+            ))}
+        </CardContent>
+      </Card>
+    </KeyboardAwareScreen>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 16, paddingBottom: 36, gap: 16 },
   form: { gap: 14 },
   linksRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   accentLink: { fontSize: 12.5, fontWeight: '600', color: colors.accent },

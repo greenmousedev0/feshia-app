@@ -2,11 +2,11 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Alert, ScrollView, StyleSheet } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { Alert, StyleSheet } from 'react-native'
 import { useUpdateAccountProfile } from '@/api/notificationsApi'
 import { useStudentProfile, useUpdateStudentProfile } from '@/api/studentApi'
 import { FormInput } from '@/components/forms/FormInput'
+import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { ScreenHeader } from '@/components/ui/StateViews'
@@ -77,48 +77,44 @@ export default function WorkspaceProfileScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <ScreenHeader eyebrow={user?.role} title="Account Profile" showBack />
+    <KeyboardAwareScreen>
+      <ScreenHeader eyebrow={user?.role} title="Account Profile" showBack />
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Personal Details</CardTitle>
-          </CardHeader>
-          <CardContent style={styles.form}>
-            <FormInput control={form.control} name="name" label="Full Name" required />
-            <FormInput control={form.control} name="email" label="Email Address" editable={false} />
-            <FormInput
-              control={form.control}
-              name="phone"
-              label="Phone Number"
-              required
-              keyboardType="phone-pad"
-            />
+      <Card>
+        <CardHeader>
+          <CardTitle>Personal Details</CardTitle>
+        </CardHeader>
+        <CardContent style={styles.form}>
+          <FormInput control={form.control} name="name" label="Full Name" required />
+          <FormInput control={form.control} name="email" label="Email Address" editable={false} />
+          <FormInput
+            control={form.control}
+            name="phone"
+            label="Phone Number"
+            required
+            keyboardType="phone-pad"
+          />
 
-            {isStudent ? (
-              <>
-                <FormInput control={form.control} name="educationLevel" label="Education Level" />
-                <FormInput control={form.control} name="studyInterest" label="Study Interest" />
-              </>
-            ) : null}
+          {isStudent ? (
+            <>
+              <FormInput control={form.control} name="educationLevel" label="Education Level" />
+              <FormInput control={form.control} name="studyInterest" label="Study Interest" />
+            </>
+          ) : null}
 
-            <Button
-              variant="accent"
-              loading={accountMutation.isPending || studentMutation.isPending}
-              onPress={() => form.handleSubmit(onSave)()}
-            >
-              Save Changes
-            </Button>
-          </CardContent>
-        </Card>
-      </ScrollView>
-    </SafeAreaView>
+          <Button
+            variant="accent"
+            loading={accountMutation.isPending || studentMutation.isPending}
+            onPress={() => form.handleSubmit(onSave)()}
+          >
+            Save Changes
+          </Button>
+        </CardContent>
+      </Card>
+    </KeyboardAwareScreen>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 16, gap: 14 },
   form: { gap: 12 },
 })

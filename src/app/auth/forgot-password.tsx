@@ -4,9 +4,9 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useRouter } from 'expo-router'
 import { CheckCircle2 } from 'lucide-react-native'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { StyleSheet, Text, View } from 'react-native'
 import { FormInput } from '@/components/forms/FormInput'
+import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
 import { ScreenHeader } from '@/components/ui/StateViews'
@@ -27,57 +27,53 @@ export default function ForgotPasswordScreen() {
   })
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <ScreenHeader
-          eyebrow="Account Recovery"
-          title="Forgot Password"
-          description="Enter your registered email to receive a password reset link."
-          showBack
-        />
+    <KeyboardAwareScreen>
+      <ScreenHeader
+        eyebrow="Account Recovery"
+        title="Forgot Password"
+        description="Enter your registered email to receive a password reset link."
+        showBack
+      />
 
-        <Card>
-          <CardContent style={styles.body}>
-            {sentEmail ? (
-              <View style={styles.sentBox}>
-                <CheckCircle2 size={32} color={colors.success} />
-                <Text style={styles.sentTitle}>Reset Link Dispatched</Text>
-                <Text style={styles.sentSub}>
-                  If an account exists for {sentEmail}, password reset instructions have been sent.
-                </Text>
-                <Button variant="primary" onPress={() => router.replace('/auth/login')}>
-                  Back to Sign In
-                </Button>
-              </View>
-            ) : (
-              <View style={styles.form}>
-                <FormInput
-                  control={form.control}
-                  name="email"
-                  label="Registered Email"
-                  required
-                  placeholder="you@example.com"
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                />
-                <Button
-                  variant="accent"
-                  onPress={() => form.handleSubmit((v) => setSentEmail(v.email))()}
-                >
-                  Send Reset Link
-                </Button>
-              </View>
-            )}
-          </CardContent>
-        </Card>
-      </ScrollView>
-    </SafeAreaView>
+      <Card>
+        <CardContent style={styles.body}>
+          {sentEmail ? (
+            <View style={styles.sentBox}>
+              <CheckCircle2 size={32} color={colors.success} />
+              <Text style={styles.sentTitle}>Reset Link Dispatched</Text>
+              <Text style={styles.sentSub}>
+                If an account exists for {sentEmail}, password reset instructions have been sent.
+              </Text>
+              <Button variant="primary" onPress={() => router.replace('/auth/login')}>
+                Back to Sign In
+              </Button>
+            </View>
+          ) : (
+            <View style={styles.form}>
+              <FormInput
+                control={form.control}
+                name="email"
+                label="Registered Email"
+                required
+                placeholder="you@example.com"
+                keyboardType="email-address"
+                autoCapitalize="none"
+              />
+              <Button
+                variant="accent"
+                onPress={() => form.handleSubmit((v) => setSentEmail(v.email))()}
+              >
+                Send Reset Link
+              </Button>
+            </View>
+          )}
+        </CardContent>
+      </Card>
+    </KeyboardAwareScreen>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 16, gap: 14 },
   body: { paddingTop: 14 },
   form: { gap: 14 },
   sentBox: {

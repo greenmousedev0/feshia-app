@@ -20,7 +20,7 @@ export default function DestinationsIndexScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
         <ScreenHeader
           eyebrow="Global Guides"

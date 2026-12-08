@@ -41,7 +41,7 @@ export default function UniversityDetailScreen() {
   const uni = uniQuery.data
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
         <ScreenHeader eyebrow={uni.country} title={uni.name} showBack />
 

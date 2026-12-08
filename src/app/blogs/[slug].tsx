@@ -35,7 +35,7 @@ export default function BlogDetailScreen() {
   const post = blogQuery.data
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
         <ScreenHeader eyebrow={post.category} title={post.title} showBack />
         <Image source={{ uri: post.coverImage }} style={styles.cover} contentFit="cover" />

@@ -1,0 +1,35 @@
+@import 'tailwindcss';
+@import 'uniwind';
+@import 'heroui-native/styles';
+
+@source './node_modules/heroui-native/lib';
+
+@theme {
+  --radius: 0.5rem;
+  --field-border-width: 1px;
+}
+
+@layer theme {
+  :root {
+    @variant light {
+      --background: #faf9fb;
+      --foreground: #141419;
+      --surface: #ffffff;
+      --surface-foreground: #141419;
+      --surface-secondary: #fdf2f8;
+      --surface-secondary-foreground: #831843;
+      --muted: #64616d;
+      --default: #f4f1f5;
+      --default-foreground: #141419;
+      --accent: #ed268f;
+      --accent-foreground: #ffffff;
+      --field-background: #ffffff;
+      --field-foreground: #141419;
+      --field-placeholder: #64616d;
+      --field-border: #dcd4e0;
+      --border: #ece7ee;
+      --separator: #ece7ee;
+      --focus: #ed268f;
+    }
+  }
+}

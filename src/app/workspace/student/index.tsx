@@ -20,7 +20,7 @@ export default function StudentDashboardScreen() {
 
   return (
     <RoleGuard allowedRoles={['REGISTERED_STUDENT']}>
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <ScrollView contentContainerStyle={styles.container}>
           <ScreenHeader
             eyebrow="Student Portal"

@@ -26,7 +26,7 @@ export default function CmsDashboardScreen() {
 
   return (
     <RoleGuard allowedRoles={['ARTICLE_ADMIN', 'SUPER_ADMIN']}>
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <ScrollView contentContainerStyle={styles.container}>
           <ScreenHeader
             eyebrow="Content & Editorial"

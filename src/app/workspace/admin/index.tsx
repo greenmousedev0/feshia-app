@@ -31,7 +31,7 @@ export default function SuperAdminDashboardScreen() {
 
   return (
     <RoleGuard allowedRoles={['SUPER_ADMIN']}>
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <ScrollView contentContainerStyle={styles.container}>
           <ScreenHeader
             eyebrow="System Governance"

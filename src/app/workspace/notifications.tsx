@@ -31,7 +31,7 @@ export default function NotificationsScreen() {
         'SUPER_ADMIN',
       ]}
     >
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <ScrollView contentContainerStyle={styles.container}>
           <ScreenHeader
             eyebrow={user?.role}

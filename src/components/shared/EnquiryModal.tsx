@@ -1,15 +1,7 @@
 import { useEffect, useState } from 'react'
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CheckCircle2, Sparkles, X } from 'lucide-react-native'
 import { useSubmitEnquiry } from '@/api/publicApi'
 import { useUiStore } from '@/store/uiStore'
@@ -20,6 +12,7 @@ import { EnquiryForm, type EnquiryFormValues } from './EnquiryForm'
 export function EnquiryModal() {
   const { enquiryModalOpen, enquiryPrefill, closeEnquiryModal } = useUiStore()
   const submitMutation = useSubmitEnquiry()
+  const insets = useSafeAreaInsets()
   const [submittedRef, setSubmittedRef] = useState<string | null>(null)
   const [duplicateNote, setDuplicateNote] = useState(false)
 
@@ -53,10 +46,7 @@ export function EnquiryModal() {
       presentationStyle="pageSheet"
       onRequestClose={closeEnquiryModal}
     >
-      <KeyboardAvoidingView
-        style={styles.root}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <View style={[styles.root, { paddingTop: Math.max(insets.top, 0) }]}>
         <View style={styles.header}>
           <View style={styles.headerTitleRow}>
             <Sparkles size={18} color={colors.accent} />
@@ -71,7 +61,14 @@ export function EnquiryModal() {
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollView
+          bottomOffset={24}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Math.max(insets.bottom, 24) + 20 },
+          ]}
+        >
           <Text style={styles.subtitle}>
             No account needed. A Customer Representative will review your request and send a personalized registration link.
           </Text>
@@ -104,8 +101,8 @@ export function EnquiryModal() {
               onCancel={closeEnquiryModal}
             />
           )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardAwareScrollView>
+      </View>
     </Modal>
   )
 }
@@ -124,7 +121,7 @@ const styles = StyleSheet.create({
   },
   headerTitleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, marginRight: 12 },
   headerTitle: { fontSize: 17, fontWeight: '700', color: colors.foreground, flex: 1 },
-  scrollContent: { padding: 20, paddingBottom: 44, gap: 16 },
+  scrollContent: { padding: 20, gap: 16 },
   subtitle: { fontSize: 13, lineHeight: 19, color: colors.mutedForeground },
   successBox: {
     backgroundColor: colors.successBg,

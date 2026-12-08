@@ -32,7 +32,7 @@ export default function CrmDashboardScreen() {
 
   return (
     <RoleGuard allowedRoles={['CUSTOMER_REP', 'SUPER_ADMIN']}>
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <View style={styles.container}>
           <ScreenHeader
             eyebrow="Customer Rep CRM"

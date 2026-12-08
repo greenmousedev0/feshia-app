@@ -1,15 +1,22 @@
 import type { ReactNode } from 'react'
-import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
-import { colors, radii } from '@/theme/tokens'
+import { StyleSheet, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
+import { Card as HeroCard } from 'heroui-native'
+import { colors } from '@/theme/tokens'
 
 export function Card({
   children,
   style,
+  className,
 }: {
   children: ReactNode
   style?: StyleProp<ViewStyle>
+  className?: string
 }) {
-  return <View style={[styles.card, style]}>{children}</View>
+  return (
+    <HeroCard variant="default" className={className} style={[styles.card, style]}>
+      {children}
+    </HeroCard>
+  )
 }
 
 export function CardHeader({
@@ -19,7 +26,7 @@ export function CardHeader({
   children: ReactNode
   style?: StyleProp<ViewStyle>
 }) {
-  return <View style={[styles.header, style]}>{children}</View>
+  return <HeroCard.Header style={[styles.header, style]}>{children}</HeroCard.Header>
 }
 
 export function CardTitle({
@@ -29,7 +36,7 @@ export function CardTitle({
   children: ReactNode
   style?: StyleProp<TextStyle>
 }) {
-  return <Text style={[styles.title, style]}>{children}</Text>
+  return <HeroCard.Title style={[styles.title, style]}>{children}</HeroCard.Title>
 }
 
 export function CardDescription({
@@ -39,7 +46,7 @@ export function CardDescription({
   children: ReactNode
   style?: StyleProp<TextStyle>
 }) {
-  return <Text style={[styles.description, style]}>{children}</Text>
+  return <HeroCard.Description style={[styles.description, style]}>{children}</HeroCard.Description>
 }
 
 export function CardContent({
@@ -49,21 +56,21 @@ export function CardContent({
   children: ReactNode
   style?: StyleProp<ViewStyle>
 }) {
-  return <View style={[styles.content, style]}>{children}</View>
+  return <HeroCard.Body style={[styles.content, style]}>{children}</HeroCard.Body>
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.card,
-    borderRadius: radii.xl,
     borderWidth: 1,
     borderColor: colors.border,
+    backgroundColor: colors.card,
+    padding: 0,
     overflow: 'hidden',
   },
   header: {
     paddingHorizontal: 16,
     paddingTop: 16,
-    paddingBottom: 8,
+    paddingBottom: 6,
     gap: 4,
   },
   title: {

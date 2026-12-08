@@ -1,15 +1,7 @@
 import { useState } from 'react'
-import {
-  FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AlertTriangle, Bot, Send, X } from 'lucide-react-native'
 import { useUiStore } from '@/store/uiStore'
 import { colors, radii } from '@/theme/tokens'
@@ -47,6 +39,7 @@ function buildAssistantReply(prompt: string) {
 
 export function AiChatbotSheet() {
   const { isChatOpen, closeChat, chatMessages, addChatMessage, openEnquiryModal } = useUiStore()
+  const insets = useSafeAreaInsets()
   const [input, setInput] = useState('')
 
   const handleSend = (text?: string) => {
@@ -69,7 +62,11 @@ export function AiChatbotSheet() {
 
   return (
     <Modal visible={isChatOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeChat}>
-      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView
+        style={[styles.root, { paddingTop: Math.max(insets.top, 0) }]}
+        behavior="padding"
+        keyboardVerticalOffset={0}
+      >
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <View style={styles.botBadge}>
@@ -96,6 +93,7 @@ export function AiChatbotSheet() {
           data={chatMessages}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.messages}
+          keyboardDismissMode="interactive"
           renderItem={({ item }) => (
             <ChatMessageBubble
               msg={item}
@@ -117,8 +115,9 @@ export function AiChatbotSheet() {
           </ScrollView>
         </View>
 
-        <View style={styles.composer}>
+        <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
           <Input
+            containerClassName="flex-1"
             style={styles.input}
             placeholder="Ask about tuition, visas, universities..."
             value={input}
@@ -188,8 +187,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    paddingBottom: 24,
+    paddingTop: 10,
     backgroundColor: colors.card,
     borderTopWidth: 1,
     borderTopColor: colors.border,

@@ -1,11 +1,11 @@
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { Alert, StyleSheet, Text, View } from 'react-native'
 import {
   useAppointmentSlots,
   useBookAppointment,
   useCancelAppointment,
   useStudentAppointments,
 } from '@/api/studentApi'
+import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
 import { RoleGuard } from '@/components/shared/RoleGuard'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -38,56 +38,52 @@ export default function StudentAppointmentsScreen() {
 
   return (
     <RoleGuard allowedRoles={['REGISTERED_STUDENT']}>
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <ScreenHeader eyebrow="Consultations" title="Appointments" showBack />
+      <KeyboardAwareScreen>
+        <ScreenHeader eyebrow="Consultations" title="Appointments" showBack />
 
-          <BookAppointmentForm
-            slots={slotsQuery.data ?? []}
-            isPending={bookMutation.isPending}
-            onSubmit={handleBook}
-          />
+        <BookAppointmentForm
+          slots={slotsQuery.data ?? []}
+          isPending={bookMutation.isPending}
+          onSubmit={handleBook}
+        />
 
-          <Card>
-            <CardHeader>
-              <CardTitle>My Appointments</CardTitle>
-            </CardHeader>
-            <CardContent style={styles.list}>
-              {listQuery.isLoading ? (
-                <LoadingState label="Loading appointments..." />
-              ) : (
-                (listQuery.data ?? []).map((apt) => (
-                  <View key={apt.id} style={styles.aptBox}>
-                    <View style={styles.topRow}>
-                      <Text style={styles.aptTitle}>{apt.type}</Text>
-                      <StatusBadge status={apt.status} />
-                    </View>
-                    <Text style={styles.aptSub}>{formatDateTime(apt.scheduledAt)}</Text>
-                    {apt.notes ? <Text style={styles.aptSub}>{apt.notes}</Text> : null}
-                    {apt.status !== 'CANCELLED' ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        loading={cancelMutation.isPending}
-                        onPress={() => cancelMutation.mutate(apt.id)}
-                      >
-                        Cancel Appointment
-                      </Button>
-                    ) : null}
+        <Card>
+          <CardHeader>
+            <CardTitle>My Appointments</CardTitle>
+          </CardHeader>
+          <CardContent style={styles.list}>
+            {listQuery.isLoading ? (
+              <LoadingState label="Loading appointments..." />
+            ) : (
+              (listQuery.data ?? []).map((apt) => (
+                <View key={apt.id} style={styles.aptBox}>
+                  <View style={styles.topRow}>
+                    <Text style={styles.aptTitle}>{apt.type}</Text>
+                    <StatusBadge status={apt.status} />
                   </View>
-                ))
-              )}
-            </CardContent>
-          </Card>
-        </ScrollView>
-      </SafeAreaView>
+                  <Text style={styles.aptSub}>{formatDateTime(apt.scheduledAt)}</Text>
+                  {apt.notes ? <Text style={styles.aptSub}>{apt.notes}</Text> : null}
+                  {apt.status !== 'CANCELLED' ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      loading={cancelMutation.isPending}
+                      onPress={() => cancelMutation.mutate(apt.id)}
+                    >
+                      Cancel Appointment
+                    </Button>
+                  ) : null}
+                </View>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      </KeyboardAwareScreen>
     </RoleGuard>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 16, paddingBottom: 36, gap: 14 },
   list: { gap: 10 },
   aptBox: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, gap: 6 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

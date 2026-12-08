@@ -3,16 +3,15 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Sparkles } from 'lucide-react-native'
-import { ScrollView, StyleSheet, Text } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { StyleSheet, Text } from 'react-native'
 import { useAiDeepSearch, type AiDeepSearchResult } from '@/api/publicApi'
 import { FormSelect } from '@/components/forms/FormSelect'
 import { FormTextArea } from '@/components/forms/FormTextArea'
+import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
 import { ScreenHeader } from '@/components/ui/StateViews'
 import { useUiStore } from '@/store/uiStore'
-import { colors } from '@/theme/tokens'
 import { AiSearchResults } from './_components/AiSearchResults'
 
 const searchSchema = z.object({
@@ -53,66 +52,62 @@ export default function AiSearchScreen() {
   const activeCountry = form.watch('country')
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <ScreenHeader
-          eyebrow="AI Research Assistant"
-          title="AI Deep Search"
-          description="Ask natural-language questions about universities, programmes, tuition, and visa pathways."
-        />
+    <KeyboardAwareScreen edges={['top']}>
+      <ScreenHeader
+        eyebrow="AI Research Assistant"
+        title="AI Deep Search"
+        description="Ask natural-language questions about universities, programmes, tuition, and visa pathways."
+      />
 
-        <Card>
-          <CardContent style={styles.formCard}>
-            <FormTextArea
-              control={form.control}
-              name="query"
-              label="Your Study Abroad Question"
-              placeholder="e.g. Tuition-free Master's in Informatics in Germany..."
-            />
-            <FormSelect
-              control={form.control}
-              name="country"
-              label="Filter by Destination"
-              options={COUNTRY_FILTER_OPTIONS}
-            />
-            <Button
-              variant="accent"
-              loading={searchMutation.isPending}
-              onPress={() => form.handleSubmit(onSearch)()}
-            >
-              <Sparkles size={16} color="#FFFFFF" />
-              <Text style={styles.btnText}>Run Deep Search</Text>
-            </Button>
-          </CardContent>
-        </Card>
-
-        {result ? (
-          <AiSearchResults
-            result={result}
-            onTalkToConsultant={() =>
-              openEnquiryModal({
-                source: 'AI_SEARCH',
-                destinationCountry: activeCountry === 'ALL' ? '' : activeCountry,
-              })
-            }
-            onKnowMore={(u) =>
-              openEnquiryModal({
-                source: 'AI_SEARCH',
-                universityId: u.id,
-                universityName: u.name,
-                destinationCountry: u.country,
-              })
-            }
+      <Card>
+        <CardContent style={styles.formCard}>
+          <FormTextArea
+            control={form.control}
+            name="query"
+            label="Your Study Abroad Question"
+            placeholder="e.g. Tuition-free Master's in Informatics in Germany..."
           />
-        ) : null}
-      </ScrollView>
-    </SafeAreaView>
+          <FormSelect
+            control={form.control}
+            name="country"
+            label="Filter by Destination"
+            options={COUNTRY_FILTER_OPTIONS}
+          />
+          <Button
+            variant="accent"
+            loading={searchMutation.isPending}
+            onPress={() => form.handleSubmit(onSearch)()}
+          >
+            <Sparkles size={16} color="#FFFFFF" />
+            <Text style={styles.btnText}>Run Deep Search</Text>
+          </Button>
+        </CardContent>
+      </Card>
+
+      {result ? (
+        <AiSearchResults
+          result={result}
+          onTalkToConsultant={() =>
+            openEnquiryModal({
+              source: 'AI_SEARCH',
+              destinationCountry: activeCountry === 'ALL' ? '' : activeCountry,
+            })
+          }
+          onKnowMore={(u) =>
+            openEnquiryModal({
+              source: 'AI_SEARCH',
+              universityId: u.id,
+              universityName: u.name,
+              destinationCountry: u.country,
+            })
+          }
+        />
+      ) : null}
+    </KeyboardAwareScreen>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 16, paddingBottom: 36, gap: 14 },
   formCard: { paddingTop: 14, gap: 14 },
   btnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
 })
