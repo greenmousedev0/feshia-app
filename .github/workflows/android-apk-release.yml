@@ -35,6 +35,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -43,7 +45,7 @@ jobs:
         run: bun run typecheck
 
       - name: Expo Prebuild (Android)
-        run: npx expo prebuild --platform android --clean --no-install
+        run: npx expo prebuild --platform android --no-install
 
       - name: Build Debug and Release APKs
         working-directory: android
