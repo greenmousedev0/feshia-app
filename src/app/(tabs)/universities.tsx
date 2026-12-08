@@ -1,17 +1,26 @@
 import { useState } from 'react'
 import { useRouter } from 'expo-router'
-import { MapPin, Search } from 'lucide-react-native'
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { MapPin, Search, X } from 'lucide-react-native'
+import {
+  FlatList,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useUniversities } from '@/api/publicApi'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
-import { Input } from '@/components/ui/Input'
 import { EmptyState, LoadingState, ScreenHeader } from '@/components/ui/StateViews'
 import { useUiStore } from '@/store/uiStore'
 import { colors, radii } from '@/theme/tokens'
 
+const MIN_TAP = Platform.OS === 'android' ? 48 : 44
 const COUNTRIES = ['ALL', 'United Kingdom', 'United States', 'Canada', 'Germany', 'China', 'Russia']
 
 export default function UniversitiesScreen() {
@@ -21,24 +30,41 @@ export default function UniversitiesScreen() {
   const [country, setCountry] = useState('ALL')
 
   const universitiesQuery = useUniversities({ search, country })
+  const universities = universitiesQuery.data ?? []
+  const hasSearch = search.trim().length > 0
+  const hasActiveFilters = hasSearch || country !== 'ALL'
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.container}>
         <ScreenHeader
-          eyebrow="Cached Global Directory"
           title="Universities"
-          description="Aggregated from Hipo, Univs, DEQAR & Edlink with source provenance."
+          description="Verified institutions aggregated from Hipo, Univs, DEQAR & Edlink."
         />
 
-        <View style={styles.searchRow}>
-          <Search size={16} color={colors.mutedForeground} style={styles.searchIcon} />
-          <Input
-            style={styles.searchInput}
-            placeholder="Search universities, countries, or courses..."
+        <View style={styles.searchBar}>
+          <Search size={18} color={colors.mutedForeground} />
+          <TextInput
             value={search}
             onChangeText={setSearch}
+            returnKeyType="search"
+            placeholder="Search universities, countries, or courses..."
+            placeholderTextColor={colors.mutedForeground}
+            accessibilityLabel="Search universities, countries, or courses"
+            style={styles.searchInput}
+            clearButtonMode="never"
           />
+          {hasSearch ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              onPress={() => setSearch('')}
+              style={({ pressed }) => [styles.clearBtn, pressed && styles.pressed]}
+              hitSlop={4}
+            >
+              <X size={16} color={colors.mutedForeground} />
+            </Pressable>
+          ) : null}
         </View>
 
         <ScrollView
@@ -46,98 +72,169 @@ export default function UniversitiesScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chipsRow}
           style={styles.chipsWrap}
+          keyboardShouldPersistTaps="handled"
         >
           {COUNTRIES.map((c) => {
             const active = country === c
+            const label = c === 'ALL' ? 'All Countries' : c
             return (
               <Pressable
                 key={c}
-                style={[styles.chip, active && styles.chipActive]}
+                accessibilityRole="button"
+                accessibilityLabel={`Filter by ${label}`}
+                accessibilityState={{ selected: active }}
+                style={({ pressed }) => [
+                  styles.chip,
+                  active && styles.chipActive,
+                  pressed && styles.pressed,
+                ]}
                 onPress={() => setCountry(c)}
               >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                  {c === 'ALL' ? 'All Countries' : c}
-                </Text>
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
               </Pressable>
             )
           })}
         </ScrollView>
 
         {universitiesQuery.isLoading ? (
-          <LoadingState label="Searching cached university directory..." />
+          <LoadingState label="Searching university directory..." />
+        ) : universitiesQuery.isError ? (
+          <View style={styles.errorWrap}>
+            <EmptyState
+              title="Unable to load universities"
+              description="We could not reach the university directory right now. Check your connection and try again."
+              action={
+                <Button
+                  variant="accent"
+                  size="sm"
+                  style={styles.touchBtn}
+                  accessibilityLabel="Retry loading universities"
+                  onPress={() => universitiesQuery.refetch()}
+                >
+                  Retry
+                </Button>
+              }
+            />
+          </View>
         ) : (
           <FlatList
-            data={universitiesQuery.data ?? []}
+            data={universities}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
+            keyboardShouldPersistTaps="handled"
+            ListHeaderComponent={
+              universities.length > 0 ? (
+                <Text style={styles.countText}>
+                  {universities.length}{' '}
+                  {universities.length === 1 ? 'university' : 'universities'}
+                  {country !== 'ALL' ? ` in ${country}` : ''}
+                </Text>
+              ) : undefined
+            }
             ListEmptyComponent={
               <EmptyState
                 title="No matching universities"
                 description="Try adjusting your country filter or search keywords."
                 action={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onPress={() => {
-                      setSearch('')
-                      setCountry('ALL')
-                    }}
-                  >
-                    Reset Filters
-                  </Button>
+                  hasActiveFilters ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      style={styles.touchBtn}
+                      accessibilityLabel="Reset university filters"
+                      onPress={() => {
+                        setSearch('')
+                        setCountry('ALL')
+                      }}
+                    >
+                      Reset Filters
+                    </Button>
+                  ) : undefined
                 }
               />
             }
-            renderItem={({ item }) => (
-              <Card>
-                <CardContent style={styles.cardBody}>
-                  <View style={styles.cardTop}>
-                    <Badge variant="outline">{item.country}</Badge>
-                    <Badge variant="secondary">{item.programmes.length} courses</Badge>
-                  </View>
-                  <Text style={styles.uniName}>{item.name}</Text>
-                  <View style={styles.locRow}>
-                    <MapPin size={14} color={colors.mutedForeground} />
-                    <Text style={styles.locText}>{item.stateProvince ?? item.country}</Text>
-                  </View>
-                  <Text style={styles.overview} numberOfLines={2}>
-                    {item.overview ?? 'Institutional overview unavailable.'}
-                  </Text>
-                  <View style={styles.sourcesRow}>
-                    {item.sources.map((s) => (
-                      <Badge key={s.id} variant="default">
-                        {s.provider}
-                      </Badge>
-                    ))}
-                  </View>
-                  <View style={styles.actions}>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      style={styles.flexBtn}
-                      onPress={() => router.push(`/universities/${item.id}`)}
-                    >
-                      Details
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="accent"
-                      style={styles.flexBtn}
-                      onPress={() =>
-                        openEnquiryModal({
-                          source: 'UNIVERSITY_KNOW_MORE',
-                          universityId: item.id,
-                          universityName: item.name,
-                          destinationCountry: item.country,
-                        })
-                      }
-                    >
-                      Know More
-                    </Button>
-                  </View>
-                </CardContent>
-              </Card>
-            )}
+            renderItem={({ item }) => {
+              const leadProgramme = item.programmes[0]
+              const sourceLabels = item.sources.map((s) => s.provider).join(' · ')
+              const locationLabel = item.stateProvince
+                ? `${item.stateProvince} · ${item.country}`
+                : item.country
+
+              return (
+                <Card>
+                  <CardContent style={styles.cardBody}>
+                    <View style={styles.cardTop}>
+                      <View style={styles.locRow}>
+                        <MapPin size={14} color={colors.mutedForeground} />
+                        <Text style={styles.locText} numberOfLines={2}>
+                          {locationLabel}
+                        </Text>
+                      </View>
+                      <Badge variant="secondary">{item.programmes.length} courses</Badge>
+                    </View>
+
+                    <Text style={styles.uniName}>{item.name}</Text>
+
+                    {leadProgramme ? (
+                      <View style={styles.programmeBox}>
+                        <Text style={styles.programmeTitle} numberOfLines={2}>
+                          {leadProgramme.courseName}
+                        </Text>
+                        <Text style={styles.programmeMeta} numberOfLines={2}>
+                          {leadProgramme.level}
+                          {leadProgramme.tuition
+                            ? ` · ${leadProgramme.tuition}`
+                            : ' · Tuition unavailable'}
+                          {item.programmes.length > 1
+                            ? ` (+${item.programmes.length - 1} more)`
+                            : ''}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {item.overview ? (
+                      <Text style={styles.overview} numberOfLines={2}>
+                        {item.overview}
+                      </Text>
+                    ) : null}
+
+                    {sourceLabels ? (
+                      <Text style={styles.sourceMeta} numberOfLines={1}>
+                        Sources: {sourceLabels}
+                      </Text>
+                    ) : null}
+
+                    <View style={styles.actions}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        style={[styles.flexBtn, styles.touchBtn]}
+                        accessibilityLabel={`View details for ${item.name}`}
+                        onPress={() => router.push(`/universities/${item.id}`)}
+                      >
+                        Details
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="accent"
+                        style={[styles.flexBtn, styles.touchBtn]}
+                        accessibilityLabel={`Enquire about ${item.name}`}
+                        onPress={() =>
+                          openEnquiryModal({
+                            source: 'UNIVERSITY_KNOW_MORE',
+                            universityId: item.id,
+                            universityName: item.name,
+                            destinationCountry: item.country,
+                          })
+                        }
+                      >
+                        Know More
+                      </Button>
+                    </View>
+                  </CardContent>
+                </Card>
+              )
+            }}
           />
         )}
       </View>
@@ -147,13 +244,40 @@ export default function UniversitiesScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  container: { flex: 1, paddingHorizontal: 20, paddingTop: 14 },
-  searchRow: { position: 'relative', justifyContent: 'center', marginBottom: 12 },
-  searchIcon: { position: 'absolute', left: 14, zIndex: 1 },
-  searchInput: { paddingLeft: 40 },
-  chipsWrap: { maxHeight: 46, marginBottom: 14 },
-  chipsRow: { gap: 8, alignItems: 'center' },
+  container: { flex: 1, paddingHorizontal: 20, paddingTop: 12 },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 52,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.input,
+    borderRadius: radii.xl,
+    paddingLeft: 14,
+    paddingRight: 6,
+    paddingVertical: 4,
+    marginBottom: 12,
+  },
+  searchInput: {
+    flex: 1,
+    minHeight: MIN_TAP,
+    fontSize: 14.5,
+    color: colors.foreground,
+    paddingVertical: 6,
+  },
+  clearBtn: {
+    minWidth: MIN_TAP,
+    minHeight: MIN_TAP,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.full,
+  },
+  chipsWrap: { flexGrow: 0, marginBottom: 14 },
+  chipsRow: { gap: 8, alignItems: 'center', paddingVertical: 2 },
   chip: {
+    minHeight: MIN_TAP,
+    justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: radii.full,
@@ -162,16 +286,53 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: 12.5, fontWeight: '600', color: colors.mutedForeground },
-  chipTextActive: { color: '#FFFFFF' },
-  listContent: { gap: 16, paddingBottom: 28 },
-  cardBody: { paddingTop: 18, gap: 10 },
-  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  chipText: { fontSize: 13, fontWeight: '600', color: colors.mutedForeground },
+  chipTextActive: { color: colors.primaryForeground },
+  errorWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingBottom: 28,
+  },
+  listContent: { gap: 12, paddingBottom: 32 },
+  countText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: colors.mutedForeground,
+  },
+  cardBody: { paddingTop: 16, paddingBottom: 16, gap: 10 },
+  cardTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  locRow: { flex: 1, minWidth: 140, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  locText: { flex: 1, fontSize: 12.5, fontWeight: '500', color: colors.mutedForeground },
   uniName: { fontSize: 16.5, fontWeight: '700', color: colors.foreground, lineHeight: 22 },
-  locRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  locText: { fontSize: 12.5, color: colors.mutedForeground },
+  programmeBox: {
+    backgroundColor: colors.muted,
+    borderRadius: radii.lg,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 3,
+  },
+  programmeTitle: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: colors.foreground,
+    lineHeight: 19,
+  },
+  programmeMeta: {
+    fontSize: 12.5,
+    color: colors.mutedForeground,
+    lineHeight: 18,
+  },
   overview: { fontSize: 13.5, lineHeight: 19, color: colors.mutedForeground },
-  sourcesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  actions: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  flexBtn: { flex: 1 },
+  sourceMeta: { fontSize: 12, color: colors.mutedForeground },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
+  flexBtn: { flex: 1, minWidth: 120 },
+  touchBtn: { minHeight: MIN_TAP },
+  pressed: { opacity: 0.85 },
 })
+

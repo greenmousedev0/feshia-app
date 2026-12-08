@@ -1,0 +1,467 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T19:05:58Z",
+  "title": "Design System: FESHIA",
+  "extensions": {
+    "colorMeta": {
+      "obsidian-ink": {
+        "role": "primary",
+        "displayName": "Obsidian Ink",
+        "canonical": "#141419",
+        "tonalRamp": [
+          "oklch(16% 0.012 285)",
+          "oklch(24% 0.014 285)",
+          "oklch(34% 0.014 285)",
+          "oklch(46% 0.012 285)",
+          "oklch(58% 0.010 285)",
+          "oklch(72% 0.008 285)",
+          "oklch(86% 0.005 285)",
+          "oklch(95% 0.003 285)"
+        ]
+      },
+      "feshia-magenta": {
+        "role": "primary",
+        "displayName": "FESHIA Magenta",
+        "canonical": "#ED268F",
+        "tonalRamp": [
+          "oklch(22% 0.09 352)",
+          "oklch(34% 0.15 352)",
+          "oklch(46% 0.20 352)",
+          "oklch(60% 0.24 352)",
+          "oklch(68% 0.21 352)",
+          "oklch(78% 0.14 352)",
+          "oklch(88% 0.07 352)",
+          "oklch(96% 0.02 352)"
+        ]
+      },
+      "soft-rose": {
+        "role": "secondary",
+        "displayName": "Soft Rose",
+        "canonical": "#FDF2F8",
+        "tonalRamp": [
+          "oklch(20% 0.05 348)",
+          "oklch(32% 0.08 348)",
+          "oklch(45% 0.10 348)",
+          "oklch(58% 0.09 348)",
+          "oklch(72% 0.06 348)",
+          "oklch(84% 0.04 348)",
+          "oklch(92% 0.025 348)",
+          "oklch(97% 0.015 348)"
+        ]
+      },
+      "berry-plum": {
+        "role": "secondary",
+        "displayName": "Berry Plum",
+        "canonical": "#831843",
+        "tonalRamp": [
+          "oklch(18% 0.08 355)",
+          "oklch(28% 0.12 355)",
+          "oklch(38% 0.14 355)",
+          "oklch(48% 0.14 355)",
+          "oklch(60% 0.12 355)",
+          "oklch(74% 0.08 355)",
+          "oklch(86% 0.04 355)",
+          "oklch(95% 0.02 355)"
+        ]
+      },
+      "alabaster-canvas": {
+        "role": "neutral",
+        "displayName": "Alabaster Canvas",
+        "canonical": "#FAF9FB",
+        "tonalRamp": [
+          "oklch(16% 0.008 305)",
+          "oklch(28% 0.008 305)",
+          "oklch(40% 0.008 305)",
+          "oklch(54% 0.007 305)",
+          "oklch(68% 0.006 305)",
+          "oklch(80% 0.005 305)",
+          "oklch(90% 0.004 305)",
+          "oklch(98% 0.003 305)"
+        ]
+      },
+      "pure-white": {
+        "role": "neutral",
+        "displayName": "Pure White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(27% 0 0)",
+          "oklch(40% 0 0)",
+          "oklch(53% 0 0)",
+          "oklch(67% 0 0)",
+          "oklch(80% 0 0)",
+          "oklch(91% 0 0)",
+          "oklch(99% 0 0)"
+        ]
+      },
+      "lilac-mist": {
+        "role": "neutral",
+        "displayName": "Lilac Mist",
+        "canonical": "#F4F1F5",
+        "tonalRamp": [
+          "oklch(17% 0.010 305)",
+          "oklch(28% 0.011 305)",
+          "oklch(41% 0.011 305)",
+          "oklch(55% 0.010 305)",
+          "oklch(69% 0.009 305)",
+          "oklch(81% 0.008 305)",
+          "oklch(91% 0.006 305)",
+          "oklch(96% 0.005 305)"
+        ]
+      },
+      "slate-mauve": {
+        "role": "neutral",
+        "displayName": "Slate Mauve",
+        "canonical": "#64616D",
+        "tonalRamp": [
+          "oklch(16% 0.015 295)",
+          "oklch(27% 0.018 295)",
+          "oklch(38% 0.020 295)",
+          "oklch(50% 0.020 295)",
+          "oklch(62% 0.017 295)",
+          "oklch(75% 0.013 295)",
+          "oklch(87% 0.008 295)",
+          "oklch(95% 0.004 295)"
+        ]
+      },
+      "hairline-lilac": {
+        "role": "neutral",
+        "displayName": "Hairline Lilac",
+        "canonical": "#ECE7EE",
+        "tonalRamp": [
+          "oklch(17% 0.012 308)",
+          "oklch(29% 0.014 308)",
+          "oklch(42% 0.014 308)",
+          "oklch(55% 0.013 308)",
+          "oklch(68% 0.012 308)",
+          "oklch(80% 0.010 308)",
+          "oklch(90% 0.009 308)",
+          "oklch(95% 0.006 308)"
+        ]
+      },
+      "input-mauve": {
+        "role": "neutral",
+        "displayName": "Input Mauve",
+        "canonical": "#DCD4E0",
+        "tonalRamp": [
+          "oklch(17% 0.015 308)",
+          "oklch(29% 0.018 308)",
+          "oklch(42% 0.019 308)",
+          "oklch(55% 0.018 308)",
+          "oklch(68% 0.016 308)",
+          "oklch(80% 0.015 308)",
+          "oklch(88% 0.014 308)",
+          "oklch(95% 0.008 308)"
+        ]
+      },
+      "crimson-destructive": {
+        "role": "tertiary",
+        "displayName": "Crimson Destructive",
+        "canonical": "#DC2626",
+        "tonalRamp": [
+          "oklch(20% 0.09 27)",
+          "oklch(32% 0.14 27)",
+          "oklch(44% 0.18 27)",
+          "oklch(57% 0.22 27)",
+          "oklch(66% 0.18 27)",
+          "oklch(77% 0.12 27)",
+          "oklch(88% 0.06 27)",
+          "oklch(95% 0.02 27)"
+        ]
+      },
+      "emerald-success": {
+        "role": "tertiary",
+        "displayName": "Emerald Success",
+        "canonical": "#059669",
+        "tonalRamp": [
+          "oklch(20% 0.07 162)",
+          "oklch(32% 0.11 162)",
+          "oklch(45% 0.13 162)",
+          "oklch(59% 0.14 162)",
+          "oklch(69% 0.12 162)",
+          "oklch(80% 0.08 162)",
+          "oklch(89% 0.04 162)",
+          "oklch(96% 0.02 162)"
+        ]
+      },
+      "emerald-tint": {
+        "role": "tertiary",
+        "displayName": "Emerald Tint",
+        "canonical": "#ECFDF5",
+        "tonalRamp": [
+          "oklch(20% 0.04 162)",
+          "oklch(32% 0.05 162)",
+          "oklch(45% 0.06 162)",
+          "oklch(59% 0.05 162)",
+          "oklch(72% 0.04 162)",
+          "oklch(84% 0.03 162)",
+          "oklch(92% 0.02 162)",
+          "oklch(97% 0.015 162)"
+        ]
+      },
+      "emerald-border": {
+        "role": "tertiary",
+        "displayName": "Emerald Border",
+        "canonical": "#A7F3D0",
+        "tonalRamp": [
+          "oklch(20% 0.05 162)",
+          "oklch(32% 0.07 162)",
+          "oklch(45% 0.09 162)",
+          "oklch(59% 0.10 162)",
+          "oklch(72% 0.09 162)",
+          "oklch(83% 0.08 162)",
+          "oklch(90% 0.06 162)",
+          "oklch(96% 0.03 162)"
+        ]
+      },
+      "amber-warning": {
+        "role": "tertiary",
+        "displayName": "Amber Warning",
+        "canonical": "#B45309",
+        "tonalRamp": [
+          "oklch(21% 0.07 58)",
+          "oklch(34% 0.10 58)",
+          "oklch(46% 0.13 58)",
+          "oklch(58% 0.15 58)",
+          "oklch(69% 0.13 58)",
+          "oklch(80% 0.09 58)",
+          "oklch(89% 0.05 58)",
+          "oklch(96% 0.02 58)"
+        ]
+      },
+      "amber-tint": {
+        "role": "tertiary",
+        "displayName": "Amber Tint",
+        "canonical": "#FFFBEB",
+        "tonalRamp": [
+          "oklch(22% 0.04 88)",
+          "oklch(34% 0.05 88)",
+          "oklch(48% 0.06 88)",
+          "oklch(62% 0.05 88)",
+          "oklch(74% 0.04 88)",
+          "oklch(85% 0.03 88)",
+          "oklch(93% 0.02 88)",
+          "oklch(98% 0.015 88)"
+        ]
+      },
+      "amber-border": {
+        "role": "tertiary",
+        "displayName": "Amber Border",
+        "canonical": "#FDE68A",
+        "tonalRamp": [
+          "oklch(22% 0.05 88)",
+          "oklch(35% 0.08 88)",
+          "oklch(48% 0.10 88)",
+          "oklch(62% 0.11 88)",
+          "oklch(75% 0.10 88)",
+          "oklch(85% 0.09 88)",
+          "oklch(92% 0.07 88)",
+          "oklch(97% 0.03 88)"
+        ]
+      },
+      "cobalt-info": {
+        "role": "tertiary",
+        "displayName": "Cobalt Info",
+        "canonical": "#1D4ED8",
+        "tonalRamp": [
+          "oklch(19% 0.09 262)",
+          "oklch(31% 0.14 262)",
+          "oklch(44% 0.18 262)",
+          "oklch(55% 0.19 262)",
+          "oklch(67% 0.15 262)",
+          "oklch(79% 0.10 262)",
+          "oklch(89% 0.05 262)",
+          "oklch(96% 0.02 262)"
+        ]
+      },
+      "cobalt-tint": {
+        "role": "tertiary",
+        "displayName": "Cobalt Tint",
+        "canonical": "#EFF6FF",
+        "tonalRamp": [
+          "oklch(20% 0.04 256)",
+          "oklch(32% 0.05 256)",
+          "oklch(46% 0.06 256)",
+          "oklch(60% 0.05 256)",
+          "oklch(73% 0.04 256)",
+          "oklch(84% 0.03 256)",
+          "oklch(92% 0.02 256)",
+          "oklch(97% 0.015 256)"
+        ]
+      },
+      "cobalt-border": {
+        "role": "tertiary",
+        "displayName": "Cobalt Border",
+        "canonical": "#BFDBFE",
+        "tonalRamp": [
+          "oklch(20% 0.05 256)",
+          "oklch(33% 0.08 256)",
+          "oklch(46% 0.10 256)",
+          "oklch(60% 0.10 256)",
+          "oklch(73% 0.09 256)",
+          "oklch(84% 0.07 256)",
+          "oklch(91% 0.05 256)",
+          "oklch(96% 0.02 256)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Primary screen hero heading (HomeHero title)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Major discovery section headings (Study Destinations, Featured Universities)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "University card headings, CardTitle, advisor banner title, and destination names."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Hero subtitles, card descriptions, programme/tuition lines, and form field text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Button labels, section action links, badge chips, bottom tab labels, and brand subtitles."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "press-opacity",
+        "value": "0.85",
+        "purpose": "Opacity reduction on active press for Pressable pills, cards, and section links."
+      }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Default obsidian ink action button used for consultant enquiry and neutral primary actions.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Enquire</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 18px; border-radius: 14px; border: 1px solid var(--foreground, #141419); background: var(--foreground, #141419); color: #FFFFFF; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 15px; font-weight: 700; line-height: 20px; cursor: pointer; transition: opacity 0.15s ease; } .ds-btn-primary:hover { opacity: 0.92; } .ds-btn-primary:active { opacity: 0.85; } .ds-btn-primary:focus-visible { outline: 2px solid var(--focus, #ED268F); outline-offset: 2px; }"
+    },
+    {
+      "name": "Accent Button",
+      "kind": "button",
+      "refersTo": "button-accent",
+      "description": "High-intent FESHIA Magenta CTA reserved for conversion actions such as Know More and Ask AI Search.",
+      "html": "<button class=\"ds-btn-accent\" type=\"button\">Know More</button>",
+      "css": ".ds-btn-accent { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 18px; border-radius: 14px; border: 1px solid var(--accent, #ED268F); background: var(--accent, #ED268F); color: var(--accent-foreground, #FFFFFF); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 15px; font-weight: 700; line-height: 20px; cursor: pointer; transition: opacity 0.15s ease; } .ds-btn-accent:hover { opacity: 0.92; } .ds-btn-accent:active { opacity: 0.85; } .ds-btn-accent:focus-visible { outline: 2px solid var(--foreground, #141419); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Soft rose tinted button paired with berry plum text for supportive assistant and secondary actions.",
+      "html": "<button class=\"ds-btn-secondary\" type=\"button\">AI Chat</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 18px; border-radius: 14px; border: 1px solid var(--border, #ECE7EE); background: var(--surface-secondary, #FDF2F8); color: var(--surface-secondary-foreground, #831843); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 15px; font-weight: 700; line-height: 20px; cursor: pointer; transition: opacity 0.15s ease; } .ds-btn-secondary:hover { opacity: 0.92; } .ds-btn-secondary:active { opacity: 0.85; } .ds-btn-secondary:focus-visible { outline: 2px solid var(--focus, #ED268F); outline-offset: 2px; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Crisp white surface button with a 1px hairline border for Details and secondary navigation.",
+      "html": "<button class=\"ds-btn-outline\" type=\"button\">Details</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 18px; border-radius: 14px; border: 1px solid var(--border, #ECE7EE); background: var(--surface, #FFFFFF); color: var(--foreground, #141419); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 15px; font-weight: 700; line-height: 20px; cursor: pointer; transition: background-color 0.15s ease, opacity 0.15s ease; } .ds-btn-outline:hover { background: var(--default, #F4F1F5); } .ds-btn-outline:active { opacity: 0.85; } .ds-btn-outline:focus-visible { outline: 2px solid var(--focus, #ED268F); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Badge",
+      "kind": "chip",
+      "refersTo": "badge-secondary",
+      "description": "Compact pill indicator showing institutional counts such as course volume inside university cards.",
+      "html": "<span class=\"ds-badge-secondary\">14 courses</span>",
+      "css": ".ds-badge-secondary { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 9999px; background: var(--surface-secondary, #FDF2F8); color: var(--surface-secondary-foreground, #831843); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11.5px; font-weight: 600; line-height: 16px; white-space: nowrap; }"
+    },
+    {
+      "name": "Featured University Card",
+      "kind": "card",
+      "refersTo": "card-default",
+      "description": "Flat bordered white card displaying university location, course count badge, title, programme preview, and dual actions.",
+      "html": "<article class=\"ds-card\"><div class=\"ds-card-meta\"><span class=\"ds-card-loc\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/></svg>London · United Kingdom</span><span class=\"ds-card-badge\">12 courses</span></div><h3 class=\"ds-card-title\">University of Westminster</h3><p class=\"ds-card-desc\">MSc Computer Science · £17,500 / year</p><div class=\"ds-card-actions\"><button class=\"ds-card-btn-outline\" type=\"button\">Details</button><button class=\"ds-card-btn-accent\" type=\"button\">Know More</button></div></article>",
+      "css": ".ds-card { background: var(--surface, #FFFFFF); border: 1px solid var(--border, #ECE7EE); border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; } .ds-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .ds-card-loc { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 500; color: var(--muted, #64616D); } .ds-card-badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 9999px; background: var(--surface-secondary, #FDF2F8); color: var(--surface-secondary-foreground, #831843); font-size: 11.5px; font-weight: 600; } .ds-card-title { margin: 0; font-size: 16.5px; font-weight: 700; line-height: 22px; color: var(--foreground, #141419); } .ds-card-desc { margin: 0; font-size: 13px; line-height: 18.5px; color: var(--muted, #64616D); } .ds-card-actions { display: flex; gap: 10px; margin-top: 4px; } .ds-card-btn-outline, .ds-card-btn-accent { flex: 1; min-height: 44px; padding: 9px 14px; border-radius: 14px; font-size: 13.5px; font-weight: 700; cursor: pointer; transition: opacity 0.15s ease; } .ds-card-btn-outline { background: var(--surface, #FFFFFF); color: var(--foreground, #141419); border: 1px solid var(--border, #ECE7EE); } .ds-card-btn-accent { background: var(--accent, #ED268F); color: var(--accent-foreground, #FFFFFF); border: 1px solid var(--accent, #ED268F); } .ds-card-btn-outline:hover, .ds-card-btn-accent:hover { opacity: 0.9; } .ds-card-btn-outline:focus-visible, .ds-card-btn-accent:focus-visible { outline: 2px solid var(--focus, #ED268F); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Standard form input with 1px input-mauve stroke, 8px radius, and FESHIA Magenta focus ring.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Enter your preferred course\" aria-label=\"Preferred course\" />",
+      "css": ".ds-input { width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--field-border, #DCD4E0); background: var(--field-background, #FFFFFF); color: var(--field-foreground, #141419); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 20px; transition: border-color 0.15s ease; } .ds-input::placeholder { color: var(--field-placeholder, #64616D); } .ds-input:focus-visible { outline: none; border-color: var(--focus, #ED268F); box-shadow: 0 0 0 1px var(--focus, #ED268F); }"
+    },
+    {
+      "name": "Unified Search & AI Bar",
+      "kind": "custom",
+      "refersTo": "search-bar",
+      "description": "Composite Home discovery bar combining live university search input with an embedded FESHIA Magenta AI Deep Search trigger.",
+      "html": "<div class=\"ds-search-bar\"><svg class=\"ds-search-icon\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><input class=\"ds-search-input\" type=\"search\" placeholder=\"Search universities, courses, or countries...\" aria-label=\"Search universities, courses, or countries\" /><button class=\"ds-search-ai-btn\" type=\"button\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/></svg>AI</button></div>",
+      "css": ".ds-search-bar { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 4px 5px 4px 14px; background: var(--surface, #FFFFFF); border: 1px solid var(--field-border, #DCD4E0); border-radius: 16px; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; } .ds-search-bar:focus-within { border-color: var(--focus, #ED268F); } .ds-search-icon { color: var(--muted, #64616D); flex-shrink: 0; } .ds-search-input { flex: 1; min-height: 44px; border: none; background: transparent; color: var(--foreground, #141419); font-size: 14.5px; outline: none; } .ds-search-input::placeholder { color: var(--field-placeholder, #64616D); } .ds-search-ai-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; min-width: 58px; padding: 0 12px; border: none; border-radius: 12px; background: var(--accent, #ED268F); color: var(--accent-foreground, #FFFFFF); font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity 0.15s ease; } .ds-search-ai-btn:hover { opacity: 0.92; } .ds-search-ai-btn:active { opacity: 0.85; } .ds-search-ai-btn:focus-visible { outline: 2px solid var(--foreground, #141419); outline-offset: 2px; }"
+    },
+    {
+      "name": "Destination Rail Card",
+      "kind": "card",
+      "refersTo": "card-destination",
+      "description": "Fixed-width horizontal rail card presenting a study destination photo, country label, and two-line summary.",
+      "html": "<button class=\"ds-dest-card\" type=\"button\"><div class=\"ds-dest-img\" aria-hidden=\"true\"></div><div class=\"ds-dest-body\"><span class=\"ds-dest-name\">United Kingdom</span><span class=\"ds-dest-tag\">Post-study work &amp; 1-year Master's</span></div></button>",
+      "css": ".ds-dest-card { width: 156px; padding: 0; text-align: left; background: var(--surface, #FFFFFF); border: 1px solid var(--border, #ECE7EE); border-radius: 16px; overflow: hidden; cursor: pointer; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; transition: opacity 0.15s ease; } .ds-dest-card:hover { opacity: 0.92; } .ds-dest-card:active { opacity: 0.85; } .ds-dest-card:focus-visible { outline: 2px solid var(--focus, #ED268F); outline-offset: 2px; } .ds-dest-img { width: 100%; height: 92px; background: var(--default, #F4F1F5); } .ds-dest-body { padding: 12px; display: flex; flex-direction: column; gap: 4px; } .ds-dest-name { font-size: 14.5px; font-weight: 700; color: var(--foreground, #141419); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-dest-tag { font-size: 12px; line-height: 16.5px; color: var(--muted, #64616D); }"
+    },
+    {
+      "name": "Bottom Tab Bar",
+      "kind": "nav",
+      "refersTo": "nav-tab-bar",
+      "description": "Five-destination bottom navigation bar with 1px top hairline divider and FESHIA Magenta active tint.",
+      "html": "<nav class=\"ds-tab-bar\" aria-label=\"Primary tabs\"><a class=\"ds-tab-item ds-tab-active\" href=\"#home\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/></svg><span>Home</span></a><a class=\"ds-tab-item\" href=\"#universities\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/></svg><span>Universities</span></a><a class=\"ds-tab-item\" href=\"#ai-search\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/></svg><span>AI Search</span></a><a class=\"ds-tab-item\" href=\"#explore\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><polygon points=\"16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76\"/></svg><span>Explore</span></a><a class=\"ds-tab-item\" href=\"#portal\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/><path d=\"M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662\"/></svg><span>Portal</span></a></nav>",
+      "css": ".ds-tab-bar { display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; min-height: 64px; padding: 6px 4px 8px; background: var(--surface, #FFFFFF); border-top: 1px solid var(--border, #ECE7EE); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; } .ds-tab-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 44px; text-decoration: none; color: var(--muted, #64616D); font-size: 11px; font-weight: 600; transition: color 0.15s ease, opacity 0.15s ease; } .ds-tab-item:hover { opacity: 0.85; } .ds-tab-item:focus-visible { outline: 2px solid var(--focus, #ED268F); outline-offset: -2px; border-radius: 8px; } .ds-tab-active { color: var(--accent, #ED268F); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Trusted Admissions Desk",
+    "overview": "FESHIA is a calm, high-clarity international admissions companion built for prospective students comparing universities, tuition, and visa pathways across six study destinations. The visual system pairs a cool alabaster canvas with crisp white cards separated by 1px hairline lilac borders, anchoring every screen in high-legibility dark ink so institutional facts stay effortless to scan on mobile.\n\nRather than relying on dark marketing banners, drop shadows, or decorative chrome, depth comes from quiet tonal layering and deliberate spatial rhythm. A single vibrant magenta accent signals primary conversion actions, AI discovery triggers, and active navigation state, while soft rose tints carry secondary consultant and assistant affordances without competing for attention.",
+    "keyCharacteristics": [
+      "Cool alabaster canvas (#FAF9FB) paired with crisp white card surfaces (#FFFFFF) and 1px hairline borders (#ECE7EE).",
+      "Deep obsidian ink (#141419) for primary typography, dark action buttons, and brand mark framing.",
+      "Restrained magenta accent (#ED268F) reserved for primary CTAs, AI triggers, active tabs, and focus rings.",
+      "Flat, shadow-free elevation built on tonal surface shifts and adaptive 44pt iOS / 48dp Android touch targets."
+    ],
+    "rules": [
+      {
+        "name": "The Magenta Signal Rule",
+        "body": "FESHIA Magenta (#ED268F) is reserved strictly for primary conversion buttons, AI triggers, active navigation indicators, and focus states so interactive paths stand out immediately against the neutral canvas.",
+        "section": "colors"
+      },
+      {
+        "name": "The Paired Rose Rule",
+        "body": "When using Soft Rose (#FDF2F8) as a secondary surface fill, pair its foreground text with Berry Plum (#831843) or Obsidian Ink (#141419) rather than mid-tone magenta to preserve strong text legibility.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dynamic Scaling Ceiling Rule",
+        "body": "Root HeroUINativeProvider caps text scaling at maxFontSizeMultiplier: 2; flex layouts, multiline wrapping, and numberOfLines guards must tolerate up to 2x system font size without clipping controls or overlapping adjacent metadata.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Tonal Layering Rule",
+        "body": "Do not add drop shadows or Android elevation to rest or hover states; distinguish containers strictly through #FAF9FB / #FFFFFF / #FDF2F8 surface contrast and 1px hairline borders.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do reserve FESHIA Magenta (#ED268F) for primary conversion CTAs, AI entry points, active tab indicators, and focus rings so signal stays unmistakable.",
+      "Do separate cards, inputs, and bars from the Alabaster Canvas (#FAF9FB) using Pure White (#FFFFFF) fills and 1px Hairline Lilac (#ECE7EE) or Input Mauve (#DCD4E0) borders.",
+      "Do enforce the platform adaptive tap-target floor (44px on iOS, 48px on Android) on every button, search trigger, clear icon, and section link, overriding Button size=\"sm\" (40px) when needed.",
+      "Do pair Soft Rose (#FDF2F8) surfaces with Berry Plum (#831843) or Obsidian Ink (#141419) text for reliable legibility.",
+      "Do verify layout resilience at maxFontSizeMultiplier: 2 using flexible wrapping and numberOfLines constraints."
+    ],
+    "donts": [
+      "Don't add drop shadows or Android elevation to cards, buttons, or navigation bars—preserve the flat tonal system.",
+      "Don't place small normal-weight or sub-18.67px bold Pure White (#FFFFFF) text on FESHIA Magenta (#ED268F) for new text-heavy badges or body copy (the incumbent pair measures ~3.95:1, below WCAG AA 4.5:1 for normal text).",
+      "Don't hardcode raw hex borders or fills outside src/theme/tokens.ts and global.css (such as inline #FBCFE8 borders).",
+      "Don't crowd primary discovery screens with uppercase eyebrows/kickers or dark marketing banners that push search and destinations below the fold."
+    ]
+  }
+}

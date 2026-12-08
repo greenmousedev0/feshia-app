@@ -1,20 +1,23 @@
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useRouter } from 'expo-router'
-import { KeyRound } from 'lucide-react-native'
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'
+import { AlertCircle } from 'lucide-react-native'
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { getDashboardRouteForRole, useLogin } from '@/api/authApi'
 import { mockUsers } from '@/api/mockDb'
+import { DemoAccountsCard } from '@/app/(tabs)/_components/PortalCards'
 import { FormInput } from '@/components/forms/FormInput'
 import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
 import { BrandLogo } from '@/components/shared/BrandLogo'
-import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { ScreenHeader } from '@/components/ui/StateViews'
 import { useAuth } from '@/store/authStore'
 import { colors, radii } from '@/theme/tokens'
+
+const MIN_TAP = Platform.OS === 'android' ? 48 : 44
 
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email'),
@@ -27,19 +30,26 @@ export default function LoginScreen() {
   const router = useRouter()
   const { login } = useAuth()
   const loginMutation = useLogin()
+  const [formError, setFormError] = useState<string | null>(null)
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
+    mode: 'onTouched',
     defaultValues: { email: '', password: '' },
   })
 
+  const demoAccounts = mockUsers.filter(
+    (u, idx, arr) => arr.findIndex((x) => x.role === u.role) === idx,
+  )
+
   const handleLogin = async (values: LoginValues) => {
+    setFormError(null)
     try {
       const user = await loginMutation.mutateAsync(values)
       login(user)
       router.replace(getDashboardRouteForRole(user.role) as never)
     } catch (err) {
-      Alert.alert('Sign In Failed', err instanceof Error ? err.message : 'Login failed')
+      setFormError(err instanceof Error ? err.message : 'Unable to sign in. Please try again.')
     }
   }
 
@@ -51,10 +61,9 @@ export default function LoginScreen() {
   }
 
   return (
-    <KeyboardAwareScreen>
+    <KeyboardAwareScreen contentStyle={styles.screenContent}>
       <BrandLogo compact />
       <ScreenHeader
-        eyebrow="FESHIA Authentication"
         title="Sign In"
         description="Access your Student Portal or FESHIA Administrative Workspace."
         showBack
@@ -63,7 +72,9 @@ export default function LoginScreen() {
       <Card>
         <CardHeader>
           <CardTitle>Account Credentials</CardTitle>
-          <CardDescription>Use your registered email or choose a demo role below.</CardDescription>
+          <CardDescription>
+            Sign in with your registered email, or test a role workspace below.
+          </CardDescription>
         </CardHeader>
         <CardContent style={styles.form}>
           <FormInput
@@ -75,21 +86,35 @@ export default function LoginScreen() {
             keyboardType="email-address"
             autoCapitalize="none"
             autoComplete="email"
+            returnKeyType="next"
           />
           <FormInput
             control={form.control}
             name="password"
             label="Password"
             required
-            placeholder="••••••••"
+            placeholder="Enter your password"
             secureTextEntry
+            autoComplete="password"
+            returnKeyType="done"
+            onSubmitEditing={() => form.handleSubmit(handleLogin)()}
           />
 
           <View style={styles.linksRow}>
-            <Pressable onPress={() => router.push('/auth/forgot-password')}>
-              <Text style={styles.accentLink}>Forgot password?</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Forgot password? Reset your password"
+              style={({ pressed }) => [styles.linkBtn, pressed && styles.pressed]}
+              onPress={() => router.push('/auth/forgot-password')}
+            >
+              <Text style={styles.accentLink} maxFontSizeMultiplier={2}>
+                Forgot password?
+              </Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Have an invitation link? Register student account"
+              style={({ pressed }) => [styles.linkBtn, pressed && styles.pressed]}
               onPress={() =>
                 router.push({
                   pathname: '/auth/register',
@@ -97,13 +122,26 @@ export default function LoginScreen() {
                 })
               }
             >
-              <Text style={styles.mutedLink}>Have an invitation link?</Text>
+              <Text style={styles.mutedLink} maxFontSizeMultiplier={2}>
+                Have an invitation link?
+              </Text>
             </Pressable>
           </View>
 
+          {formError ? (
+            <View style={styles.errorBanner} accessibilityLiveRegion="polite">
+              <AlertCircle size={16} color={colors.destructive} />
+              <Text style={styles.errorBannerText} maxFontSizeMultiplier={2}>
+                {formError}
+              </Text>
+            </View>
+          ) : null}
+
           <Button
             variant="accent"
+            fullWidth
             loading={loginMutation.isPending}
+            accessibilityLabel="Sign in with email and password"
             onPress={() => form.handleSubmit(handleLogin)()}
           >
             Sign In
@@ -111,50 +149,78 @@ export default function LoginScreen() {
         </CardContent>
       </Card>
 
-      <Card style={styles.demoCard}>
-        <CardHeader>
-          <View style={styles.demoTitleRow}>
-            <KeyRound size={17} color="#F472B6" />
-            <CardTitle style={styles.demoTitle}>Demo Role Accounts (1-Click)</CardTitle>
-          </View>
-        </CardHeader>
-        <CardContent style={styles.demoList}>
-          {mockUsers
-            .filter((u, idx, arr) => arr.findIndex((x) => x.role === u.role) === idx)
-            .map((u) => (
-              <Pressable key={u.id} style={styles.demoRow} onPress={() => quickLogin(u.email)}>
-                <View style={styles.demoInfo}>
-                  <Text style={styles.demoName}>{u.name}</Text>
-                  <Text style={styles.demoEmail}>{u.email}</Text>
-                </View>
-                <Badge variant="accent">{u.role}</Badge>
-              </Pressable>
-            ))}
-        </CardContent>
-      </Card>
+      <View style={styles.demoSection}>
+        <Text style={styles.sectionLabel} maxFontSizeMultiplier={2}>
+          Quick Role Preview
+        </Text>
+        <DemoAccountsCard
+          accounts={demoAccounts}
+          onQuickLogin={(acc) => quickLogin(acc.email)}
+        />
+      </View>
     </KeyboardAwareScreen>
   )
 }
 
 const styles = StyleSheet.create({
-  form: { gap: 14 },
-  linksRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  accentLink: { fontSize: 12.5, fontWeight: '600', color: colors.accent },
-  mutedLink: { fontSize: 12.5, color: colors.mutedForeground },
-  demoCard: { backgroundColor: colors.primary, borderColor: colors.primary },
-  demoTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  demoTitle: { color: '#FFFFFF' },
-  demoList: { gap: 8 },
-  demoRow: {
+  screenContent: {
+    paddingTop: 12,
+    paddingBottom: 32,
+  },
+  form: {
+    gap: 14,
+  },
+  linksRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: radii.lg,
-    padding: 12,
+    alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 8,
   },
-  demoInfo: { flex: 1, gap: 2 },
-  demoName: { fontSize: 13.5, fontWeight: '700', color: '#FFFFFF' },
-  demoEmail: { fontSize: 11.5, color: '#CBD5E1' },
+  linkBtn: {
+    minHeight: MIN_TAP,
+    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 2,
+  },
+  accentLink: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.secondaryForeground,
+  },
+  mutedLink: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: colors.mutedForeground,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: 'rgba(220, 38, 38, 0.07)',
+    borderWidth: 1,
+    borderColor: 'rgba(220, 38, 38, 0.28)',
+    borderRadius: radii.md,
+    padding: 12,
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18.5,
+    fontWeight: '600',
+    color: colors.destructive,
+  },
+  demoSection: {
+    gap: 10,
+    marginTop: 4,
+  },
+  sectionLabel: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.mutedForeground,
+    paddingHorizontal: 2,
+  },
+  pressed: {
+    opacity: 0.85,
+  },
 })

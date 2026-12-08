@@ -1,7 +1,7 @@
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { Appointment } from '@/api/types'
 import { FormSelect } from '@/components/forms/FormSelect'
 import { FormTextArea } from '@/components/forms/FormTextArea'
@@ -10,6 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { FormField } from '@/components/ui/FormField'
 import { formatDateTime } from '@/lib/utils'
 import { colors, radii } from '@/theme/tokens'
+
+const MIN_TAP = Platform.OS === 'android' ? 48 : 44
 
 const appointmentSchema = z.object({
   type: z.enum([
@@ -34,10 +36,16 @@ const APPOINTMENT_TYPES: { label: string; value: Appointment['type'] }[] = [
 export function BookAppointmentForm({
   slots,
   isPending,
+  isSlotsLoading = false,
+  isSlotsError = false,
+  onRetrySlots,
   onSubmit,
 }: {
   slots: { iso: string; available: boolean }[]
   isPending: boolean
+  isSlotsLoading?: boolean
+  isSlotsError?: boolean
+  onRetrySlots?: () => void
   onSubmit: (values: AppointmentFormValues) => Promise<void>
 }) {
   const form = useForm<AppointmentFormValues>({
@@ -77,33 +85,68 @@ export function BookAppointmentForm({
               required
               error={fieldState.error?.message}
             >
-              <View style={styles.slotsGrid}>
-                {slots.map((slot) => {
-                  const active = field.value === slot.iso
-                  return (
-                    <Pressable
-                      key={slot.iso}
-                      disabled={!slot.available}
-                      style={[
-                        styles.slotChip,
-                        !slot.available && styles.slotDisabled,
-                        active && styles.slotActive,
-                      ]}
-                      onPress={() => field.onChange(slot.iso)}
+              {isSlotsLoading ? (
+                <Text maxFontSizeMultiplier={2} style={styles.slotStatusText}>
+                  Loading available consultation slots...
+                </Text>
+              ) : isSlotsError ? (
+                <View style={styles.slotErrorBox}>
+                  <Text maxFontSizeMultiplier={2} style={styles.slotStatusText}>
+                    Could not load available slots.
+                  </Text>
+                  {onRetrySlots ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      style={styles.touchBtn}
+                      accessibilityLabel="Retry loading available time slots"
+                      onPress={onRetrySlots}
                     >
-                      <Text
-                        style={[
-                          styles.slotText,
-                          !slot.available && styles.slotTextDisabled,
-                          active && styles.slotTextActive,
+                      Retry Slots
+                    </Button>
+                  ) : null}
+                </View>
+              ) : slots.length === 0 ? (
+                <Text maxFontSizeMultiplier={2} style={styles.slotStatusText}>
+                  No consultation slots are currently open. Please check back soon.
+                </Text>
+              ) : (
+                <View style={styles.slotsGrid}>
+                  {slots.map((slot) => {
+                    const active = field.value === slot.iso
+                    const label = formatDateTime(slot.iso)
+                    return (
+                      <Pressable
+                        key={slot.iso}
+                        disabled={!slot.available}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active, disabled: !slot.available }}
+                        accessibilityLabel={`${label}${
+                          !slot.available ? ', unavailable' : active ? ', selected' : ', available'
+                        }`}
+                        style={({ pressed }) => [
+                          styles.slotChip,
+                          !slot.available && styles.slotDisabled,
+                          active && styles.slotActive,
+                          pressed && slot.available && styles.pressed,
                         ]}
+                        onPress={() => field.onChange(slot.iso)}
                       >
-                        {formatDateTime(slot.iso)}
-                      </Text>
-                    </Pressable>
-                  )
-                })}
-              </View>
+                        <Text
+                          maxFontSizeMultiplier={2}
+                          style={[
+                            styles.slotText,
+                            !slot.available && styles.slotTextDisabled,
+                            active && styles.slotTextActive,
+                          ]}
+                        >
+                          {label}
+                        </Text>
+                      </Pressable>
+                    )
+                  })}
+                </View>
+              )}
             </FormField>
           )}
         />
@@ -117,7 +160,9 @@ export function BookAppointmentForm({
 
         <Button
           variant="accent"
+          style={styles.touchBtn}
           loading={isPending}
+          accessibilityLabel="Confirm consultation booking"
           onPress={() => form.handleSubmit(handleBook)()}
         >
           Confirm Booking
@@ -128,19 +173,56 @@ export function BookAppointmentForm({
 }
 
 const styles = StyleSheet.create({
-  form: { gap: 12 },
+  form: { gap: 14 },
+  touchBtn: { minHeight: MIN_TAP },
   slotsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   slotChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    minHeight: MIN_TAP,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card,
+    justifyContent: 'center',
+    flexShrink: 1,
   },
-  slotActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  slotDisabled: { opacity: 0.4, backgroundColor: colors.muted },
-  slotText: { fontSize: 12, fontWeight: '600', color: colors.foreground },
-  slotTextActive: { color: '#FFFFFF' },
-  slotTextDisabled: { textDecorationLine: 'line-through' },
+  slotActive: {
+    backgroundColor: colors.secondary,
+    borderColor: colors.accent,
+  },
+  slotDisabled: {
+    opacity: 0.55,
+    backgroundColor: colors.muted,
+    borderColor: colors.border,
+  },
+  slotText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: colors.foreground,
+  },
+  slotTextActive: {
+    fontWeight: '700',
+    color: colors.secondaryForeground,
+  },
+  slotTextDisabled: {
+    color: colors.mutedForeground,
+    textDecorationLine: 'line-through',
+  },
+  slotStatusText: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.mutedForeground,
+    paddingVertical: 6,
+  },
+  slotErrorBox: {
+    gap: 8,
+    padding: 12,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  pressed: { opacity: 0.85 },
 })
+

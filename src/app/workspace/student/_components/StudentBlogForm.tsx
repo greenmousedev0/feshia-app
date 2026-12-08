@@ -1,11 +1,14 @@
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
 import { FormInput } from '@/components/forms/FormInput'
 import { FormTextArea } from '@/components/forms/FormTextArea'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+
+const MIN_TAP = Platform.OS === 'android' ? 48 : 44
 
 const blogSchema = z.object({
   title: z.string().min(4, 'Article title is required'),
@@ -23,6 +26,8 @@ export function StudentBlogForm({
   isPending: boolean
   onSubmit: (values: StudentBlogFormValues, submitForReview: boolean) => Promise<void>
 }) {
+  const [activeMode, setActiveMode] = useState<'draft' | 'review' | null>(null)
+
   const form = useForm<StudentBlogFormValues>({
     resolver: zodResolver(blogSchema),
     defaultValues: {
@@ -35,8 +40,13 @@ export function StudentBlogForm({
 
   const handleAction = (submitForReview: boolean) =>
     form.handleSubmit(async (values) => {
-      await onSubmit(values, submitForReview)
-      form.reset({ title: '', category: 'Student Life', excerpt: '', content: '' })
+      setActiveMode(submitForReview ? 'review' : 'draft')
+      try {
+        await onSubmit(values, submitForReview)
+        form.reset({ title: '', category: 'Student Life', excerpt: '', content: '' })
+      } finally {
+        setActiveMode(null)
+      }
     })()
 
   return (
@@ -69,16 +79,20 @@ export function StudentBlogForm({
         <View style={styles.actions}>
           <Button
             variant="outline"
-            style={styles.flexBtn}
-            loading={isPending}
+            style={[styles.flexBtn, styles.touchBtn]}
+            loading={isPending && activeMode === 'draft'}
+            disabled={isPending}
+            accessibilityLabel="Save story as draft"
             onPress={() => handleAction(false)}
           >
             Save Draft
           </Button>
           <Button
             variant="accent"
-            style={styles.flexBtn}
-            loading={isPending}
+            style={[styles.flexBtn, styles.touchBtn]}
+            loading={isPending && activeMode === 'review'}
+            disabled={isPending}
+            accessibilityLabel="Submit story for editorial review"
             onPress={() => handleAction(true)}
           >
             Submit Review
@@ -91,6 +105,8 @@ export function StudentBlogForm({
 
 const styles = StyleSheet.create({
   form: { gap: 12 },
-  actions: { flexDirection: 'row', gap: 10 },
-  flexBtn: { flex: 1 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  flexBtn: { flex: 1, minWidth: 130 },
+  touchBtn: { minHeight: MIN_TAP },
 })
+

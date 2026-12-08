@@ -1,4 +1,4 @@
-import { Alert, StyleSheet, Text, View } from 'react-native'
+import { Alert, Platform, StyleSheet, Text, View } from 'react-native'
 import {
   useAppointmentSlots,
   useBookAppointment,
@@ -13,8 +13,10 @@ import { LoadingState, ScreenHeader } from '@/components/ui/StateViews'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { formatDateTime } from '@/lib/utils'
 import { useAuth } from '@/store/authStore'
-import { colors } from '@/theme/tokens'
+import { colors, radii } from '@/theme/tokens'
 import { BookAppointmentForm, type AppointmentFormValues } from './_components/BookAppointmentForm'
+
+const MIN_TAP = Platform.OS === 'android' ? 48 : 44
 
 export default function StudentAppointmentsScreen() {
   const { user } = useAuth()
@@ -33,48 +35,119 @@ export default function StudentAppointmentsScreen() {
       Alert.alert('Booked', 'Your consultation request has been submitted.')
     } catch (err) {
       Alert.alert('Booking Failed', err instanceof Error ? err.message : 'Unable to book slot')
+      throw err
     }
   }
+
+  const handleCancel = async (appointmentId: string) => {
+    try {
+      await cancelMutation.mutateAsync(appointmentId)
+    } catch (err) {
+      Alert.alert(
+        'Cancellation Failed',
+        err instanceof Error ? err.message : 'Unable to cancel appointment',
+      )
+    }
+  }
+
+  const appointments = listQuery.data ?? []
 
   return (
     <RoleGuard allowedRoles={['REGISTERED_STUDENT']}>
       <KeyboardAwareScreen>
-        <ScreenHeader eyebrow="Consultations" title="Appointments" showBack />
+        <ScreenHeader
+          title="Appointments"
+          description="Schedule a 1-on-1 session or manage upcoming advisor consultations."
+          showBack
+        />
 
         <BookAppointmentForm
           slots={slotsQuery.data ?? []}
           isPending={bookMutation.isPending}
+          isSlotsLoading={slotsQuery.isLoading}
+          isSlotsError={slotsQuery.isError}
+          onRetrySlots={() => slotsQuery.refetch()}
           onSubmit={handleBook}
         />
 
         <Card>
           <CardHeader>
-            <CardTitle>My Appointments</CardTitle>
+            <View style={styles.headerRow}>
+              <CardTitle>My Appointments</CardTitle>
+              <Text maxFontSizeMultiplier={2} style={styles.countText}>
+                {appointments.length} total
+              </Text>
+            </View>
           </CardHeader>
           <CardContent style={styles.list}>
             {listQuery.isLoading ? (
               <LoadingState label="Loading appointments..." />
+            ) : listQuery.isError ? (
+              <View style={styles.inlineState}>
+                <Text maxFontSizeMultiplier={2} style={styles.inlineTitle}>
+                  Unable to load appointments
+                </Text>
+                <Text maxFontSizeMultiplier={2} style={styles.aptSub}>
+                  Please check your connection and try again.
+                </Text>
+                <Button
+                  size="sm"
+                  variant="accent"
+                  style={styles.touchBtn}
+                  accessibilityLabel="Retry loading your appointments"
+                  onPress={() => listQuery.refetch()}
+                >
+                  Retry
+                </Button>
+              </View>
+            ) : appointments.length === 0 ? (
+              <View style={styles.inlineState}>
+                <Text maxFontSizeMultiplier={2} style={styles.inlineTitle}>
+                  No appointments scheduled
+                </Text>
+                <Text maxFontSizeMultiplier={2} style={styles.aptSub}>
+                  Select a consultation type and an available time slot above to book your session.
+                </Text>
+              </View>
             ) : (
-              (listQuery.data ?? []).map((apt) => (
-                <View key={apt.id} style={styles.aptBox}>
-                  <View style={styles.topRow}>
-                    <Text style={styles.aptTitle}>{apt.type}</Text>
-                    <StatusBadge status={apt.status} />
+              appointments.map((apt) => {
+                const formattedTime = formatDateTime(apt.scheduledAt)
+                const isCancellingThis =
+                  cancelMutation.isPending && cancelMutation.variables === apt.id
+                return (
+                  <View key={apt.id} style={styles.aptBox}>
+                    <View style={styles.topRow}>
+                      <Text maxFontSizeMultiplier={2} style={styles.aptTitle}>
+                        {apt.type}
+                      </Text>
+                      <StatusBadge status={apt.status} />
+                    </View>
+                    <Text maxFontSizeMultiplier={2} style={styles.aptTime}>
+                      {formattedTime}
+                    </Text>
+                    <Text maxFontSizeMultiplier={2} style={styles.aptSub}>
+                      Advisor: {apt.adminName ?? 'Pending assignment'}
+                    </Text>
+                    {apt.notes ? (
+                      <Text maxFontSizeMultiplier={2} style={styles.aptNotes}>
+                        {apt.notes}
+                      </Text>
+                    ) : null}
+                    {apt.status !== 'CANCELLED' ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        style={styles.touchBtn}
+                        loading={isCancellingThis}
+                        accessibilityLabel={`Cancel ${apt.type} appointment on ${formattedTime}`}
+                        onPress={() => handleCancel(apt.id)}
+                      >
+                        Cancel Appointment
+                      </Button>
+                    ) : null}
                   </View>
-                  <Text style={styles.aptSub}>{formatDateTime(apt.scheduledAt)}</Text>
-                  {apt.notes ? <Text style={styles.aptSub}>{apt.notes}</Text> : null}
-                  {apt.status !== 'CANCELLED' ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      loading={cancelMutation.isPending}
-                      onPress={() => cancelMutation.mutate(apt.id)}
-                    >
-                      Cancel Appointment
-                    </Button>
-                  ) : null}
-                </View>
-              ))
+                )
+              })
             )}
           </CardContent>
         </Card>
@@ -84,9 +157,43 @@ export default function StudentAppointmentsScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  countText: { fontSize: 12.5, fontWeight: '600', color: colors.mutedForeground },
   list: { gap: 10 },
-  aptBox: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, gap: 6 },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  aptTitle: { fontSize: 14.5, fontWeight: '700', color: colors.foreground },
-  aptSub: { fontSize: 12.5, color: colors.mutedForeground },
+  touchBtn: { minHeight: MIN_TAP },
+  inlineState: {
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    padding: 14,
+    gap: 8,
+  },
+  inlineTitle: { fontSize: 14.5, fontWeight: '700', color: colors.foreground },
+  aptBox: {
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    padding: 14,
+    gap: 6,
+  },
+  topRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  aptTitle: { fontSize: 15, fontWeight: '700', color: colors.foreground, flexShrink: 1 },
+  aptTime: { fontSize: 13.5, fontWeight: '600', color: colors.foreground },
+  aptSub: { fontSize: 12.5, color: colors.mutedForeground, lineHeight: 18 },
+  aptNotes: { fontSize: 13, color: colors.foreground, lineHeight: 18.5, marginTop: 2 },
 })
+

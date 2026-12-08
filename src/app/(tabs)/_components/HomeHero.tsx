@@ -1,85 +1,174 @@
-import { Bot } from 'lucide-react-native'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Bot, Search, Sparkles, X } from 'lucide-react-native'
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { BrandLogo } from '@/components/shared/BrandLogo'
-import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
 import { colors, radii } from '@/theme/tokens'
 
+const MIN_TAP = Platform.OS === 'android' ? 48 : 44
+
 export function HomeHero({
-  headline,
-  subheadline,
-  primaryCta,
-  secondaryCta,
-  onPrimaryPress,
-  onSecondaryPress,
+  searchQuery,
+  onChangeSearch,
+  onSubmitSearch,
+  onOpenAiSearch,
   onOpenChat,
 }: {
-  headline: string
-  subheadline: string
-  primaryCta: string
-  secondaryCta: string
-  onPrimaryPress: () => void
-  onSecondaryPress: () => void
+  searchQuery: string
+  onChangeSearch: (value: string) => void
+  onSubmitSearch: () => void
+  onOpenAiSearch: () => void
   onOpenChat: () => void
 }) {
+  const hasQuery = searchQuery.trim().length > 0
+
   return (
     <View style={styles.wrap}>
       <View style={styles.topBar}>
         <BrandLogo />
-        <Pressable accessibilityLabel="Open AI Assistant" style={styles.chatPill} onPress={onOpenChat}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open AI Assistant"
+          style={({ pressed }) => [styles.chatPill, pressed && styles.pressed]}
+          onPress={onOpenChat}
+          hitSlop={4}
+        >
           <Bot size={16} color={colors.accent} />
           <Text style={styles.chatPillText}>AI Chat</Text>
         </Pressable>
       </View>
 
-      <View style={styles.heroCard}>
-        <Badge variant="accent" style={styles.heroBadge}>
-          Global Admissions & AI Discovery
-        </Badge>
-        <Text style={styles.heroTitle}>{headline}</Text>
-        <Text style={styles.heroSub}>{subheadline}</Text>
-        <View style={styles.heroActions}>
-          <Button variant="accent" fullWidth onPress={onPrimaryPress}>
-            {primaryCta}
-          </Button>
-          <Button
-            variant="outline"
-            fullWidth
-            style={styles.heroOutlineBtn}
-            textStyle={styles.heroOutlineText}
-            onPress={onSecondaryPress}
+      <View style={styles.headingBlock}>
+        <Text style={styles.title}>Find your university</Text>
+        <Text style={styles.subtitle}>
+          Search verified institutions, tuition, and visa pathways across 6 study destinations.
+        </Text>
+      </View>
+
+      <View style={styles.searchBar}>
+        <Search size={18} color={colors.mutedForeground} />
+        <TextInput
+          value={searchQuery}
+          onChangeText={onChangeSearch}
+          onSubmitEditing={onSubmitSearch}
+          returnKeyType="search"
+          placeholder="Search universities, courses, or countries..."
+          placeholderTextColor={colors.mutedForeground}
+          accessibilityLabel="Search universities, courses, or countries"
+          style={styles.searchInput}
+          clearButtonMode="never"
+        />
+        {hasQuery ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+            onPress={() => onChangeSearch('')}
+            style={styles.iconBtn}
+            hitSlop={4}
           >
-            {secondaryCta}
-          </Button>
-        </View>
+            <X size={16} color={colors.mutedForeground} />
+          </Pressable>
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open AI Deep Search"
+          onPress={onOpenAiSearch}
+          style={({ pressed }) => [styles.aiBtn, pressed && styles.pressed]}
+          hitSlop={4}
+        >
+          <Sparkles size={15} color={colors.accentForeground} />
+          <Text style={styles.aiBtnText}>AI</Text>
+        </Pressable>
       </View>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 18 },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  wrap: {
+    gap: 14,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
   chatPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
+    minHeight: MIN_TAP,
     backgroundColor: colors.secondary,
     borderWidth: 1,
     borderColor: '#FBCFE8',
     borderRadius: radii.full,
     paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingVertical: 10,
   },
-  chatPillText: { fontSize: 13, fontWeight: '700', color: colors.secondaryForeground },
-  heroCard: { backgroundColor: colors.primary, borderRadius: 22, padding: 24, gap: 14 },
-  heroBadge: { alignSelf: 'flex-start' },
-  heroTitle: { fontSize: 24, fontWeight: '800', color: '#FFFFFF', lineHeight: 31 },
-  heroSub: { fontSize: 14, lineHeight: 21, color: '#CBD5E1' },
-  heroActions: { gap: 10, marginTop: 6 },
-  heroOutlineBtn: {
-    backgroundColor: 'rgba(255,255,255,0.10)',
-    borderColor: 'rgba(255,255,255,0.28)',
+  chatPillText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.secondaryForeground,
   },
-  heroOutlineText: { color: '#FFFFFF' },
+  headingBlock: {
+    gap: 4,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: colors.foreground,
+    lineHeight: 32,
+    letterSpacing: -0.4,
+  },
+  subtitle: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.mutedForeground,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 54,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.input,
+    borderRadius: radii.xl,
+    paddingLeft: 14,
+    paddingRight: 5,
+    paddingVertical: 4,
+  },
+  searchInput: {
+    flex: 1,
+    minHeight: MIN_TAP,
+    fontSize: 14.5,
+    color: colors.foreground,
+    paddingVertical: 6,
+  },
+  iconBtn: {
+    minWidth: MIN_TAP,
+    minHeight: MIN_TAP,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.full,
+  },
+  aiBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    minHeight: MIN_TAP,
+    minWidth: 58,
+    paddingHorizontal: 12,
+    borderRadius: radii.lg,
+    backgroundColor: colors.accent,
+  },
+  aiBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.accentForeground,
+  },
+  pressed: {
+    opacity: 0.85,
+  },
 })

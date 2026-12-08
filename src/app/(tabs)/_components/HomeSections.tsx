@@ -1,136 +1,208 @@
 import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
-import { ArrowRight, Globe2, MapPin } from 'lucide-react-native'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import type { BlogPost, EventItem, StudyDestination, University } from '@/api/types'
+import { ArrowRight, MapPin, MessageSquare } from 'lucide-react-native'
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import type { StudyDestination, University } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
-import { formatDate } from '@/lib/utils'
+import { EmptyState } from '@/components/ui/StateViews'
 import { colors, radii } from '@/theme/tokens'
+
+const MIN_TAP = Platform.OS === 'android' ? 48 : 44
+
+export function StudyDestinationsRail({ destinations }: { destinations: StudyDestination[] }) {
+  const router = useRouter()
+
+  if (destinations.length === 0) return null
+
+  return (
+    <View style={styles.section}>
+      <SectionHeader
+        title="Study Destinations"
+        actionLabel="All 6"
+        accessibilityLabel="View all study destinations"
+        onViewAll={() => router.push('/destinations')}
+      />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.destRail}
+      >
+        {destinations.map((dest) => {
+          const shortName = dest.country.split(' (')[0]
+          return (
+            <Pressable
+              key={dest.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Explore ${shortName} study destination`}
+              style={({ pressed }) => [styles.destCard, pressed && styles.pressed]}
+              onPress={() => router.push(`/destinations/${dest.slug}`)}
+            >
+              <Image source={{ uri: dest.imageUrl }} style={styles.destImg} contentFit="cover" />
+              <View style={styles.destBody}>
+                <Text style={styles.destName} numberOfLines={1}>
+                  {shortName}
+                </Text>
+                <Text style={styles.destTag} numberOfLines={2}>
+                  {dest.tagline}
+                </Text>
+              </View>
+            </Pressable>
+          )
+        })}
+      </ScrollView>
+    </View>
+  )
+}
 
 export function FeaturedUniversitiesSection({
   universities,
+  isFiltering,
+  searchQuery,
+  onClearSearch,
+  onOpenAiSearch,
   onKnowMore,
 }: {
   universities: University[]
+  isFiltering: boolean
+  searchQuery: string
+  onClearSearch: () => void
+  onOpenAiSearch: () => void
   onKnowMore: (uni: University) => void
 }) {
   const router = useRouter()
 
   return (
     <View style={styles.section}>
-      <SectionHeader title="Featured Universities" onViewAll={() => router.push('/(tabs)/universities')} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hList}>
-        {universities.map((uni) => (
-          <Card key={uni.id} style={styles.uniCard}>
-            <CardContent style={styles.uniContent}>
-              <View style={styles.uniTop}>
-                <Badge variant="outline">{uni.country}</Badge>
-                <Badge variant="secondary">{uni.programmes.length} courses</Badge>
-              </View>
-              <Text style={styles.uniName} numberOfLines={2}>{uni.name}</Text>
-              <View style={styles.locRow}>
-                <MapPin size={14} color={colors.mutedForeground} />
-                <Text style={styles.locText} numberOfLines={1}>
-                  {uni.stateProvince ?? uni.country}
-                </Text>
-              </View>
-              <View style={styles.uniBtns}>
-                <Button size="sm" variant="outline" style={styles.flexBtn} onPress={() => router.push(`/universities/${uni.id}`)}>
-                  Details
+      <SectionHeader
+        title={isFiltering ? `Matching Universities (${universities.length})` : 'Featured Universities'}
+        actionLabel="Directory"
+        accessibilityLabel="Browse full university directory"
+        onViewAll={() => router.push('/(tabs)/universities')}
+      />
+
+      {universities.length === 0 ? (
+        <EmptyState
+          title={isFiltering ? `No matches for "${searchQuery.trim()}"` : 'No featured universities yet'}
+          description={
+            isFiltering
+              ? 'Try another university, country, or course keyword, or ask AI Deep Search.'
+              : 'Browse the full directory to explore all cached institutions.'
+          }
+          action={
+            <View style={styles.emptyActions}>
+              {isFiltering ? (
+                <Button variant="outline" size="sm" style={styles.touchBtn} onPress={onClearSearch}>
+                  Clear Search
                 </Button>
-                <Button size="sm" variant="accent" style={styles.flexBtn} onPress={() => onKnowMore(uni)}>
-                  Know More
-                </Button>
-              </View>
-            </CardContent>
-          </Card>
-        ))}
-      </ScrollView>
-    </View>
-  )
-}
-
-export function StudyDestinationsSection({ destinations }: { destinations: StudyDestination[] }) {
-  const router = useRouter()
-
-  return (
-    <View style={styles.section}>
-      <SectionHeader title="Study Destinations" actionLabel="Explore all" onViewAll={() => router.push('/destinations')} />
-      <View style={styles.destGrid}>
-        {destinations.slice(0, 4).map((dest) => (
-          <Pressable key={dest.id} style={styles.destCard} onPress={() => router.push(`/destinations/${dest.slug}`)}>
-            <Image source={{ uri: dest.imageUrl }} style={styles.destImg} contentFit="cover" />
-            <View style={styles.destBody}>
-              <View style={styles.destTitleRow}>
-                <Globe2 size={14} color={colors.accent} />
-                <Text style={styles.destName} numberOfLines={1}>{dest.country.split(' (')[0]}</Text>
-              </View>
-              <Text style={styles.destTag} numberOfLines={2}>{dest.tagline}</Text>
+              ) : null}
+              <Button variant="accent" size="sm" style={styles.touchBtn} onPress={onOpenAiSearch}>
+                Ask AI Search
+              </Button>
             </View>
-          </Pressable>
-        ))}
-      </View>
-    </View>
-  )
-}
+          }
+        />
+      ) : (
+        <View style={styles.uniList}>
+          {universities.map((uni) => {
+            const leadProgramme = uni.programmes[0]
+            return (
+              <Card key={uni.id}>
+                <CardContent style={styles.uniContent}>
+                  <View style={styles.uniMetaRow}>
+                    <View style={styles.locRow}>
+                      <MapPin size={14} color={colors.mutedForeground} />
+                      <Text style={styles.locText} numberOfLines={1}>
+                        {uni.stateProvince ? `${uni.stateProvince} · ${uni.country}` : uni.country}
+                      </Text>
+                    </View>
+                    <Badge variant="secondary">{uni.programmes.length} courses</Badge>
+                  </View>
 
-export function LatestUpdatesSection({ blogs, events }: { blogs: BlogPost[]; events: EventItem[] }) {
-  const router = useRouter()
-  const nextEvent = events[0]
+                  <Text style={styles.uniName}>{uni.name}</Text>
 
-  return (
-    <View style={styles.section}>
-      {nextEvent ? (
-        <Card style={styles.eventCard}>
-          <CardContent style={styles.eventContent}>
-            <View style={styles.eventBadgeRow}>
-              <Badge variant="accent">Upcoming Event</Badge>
-              <Text style={styles.eventDate}>{formatDate(nextEvent.eventDate)}</Text>
-            </View>
-            <Text style={styles.eventTitle}>{nextEvent.title}</Text>
-            <Text style={styles.eventDesc} numberOfLines={2}>{nextEvent.description}</Text>
-            <Button size="sm" variant="outline" fullWidth onPress={() => router.push(`/events/${nextEvent.id}`)}>
-              View Event Details
-            </Button>
-          </CardContent>
-        </Card>
-      ) : null}
+                  {leadProgramme ? (
+                    <Text style={styles.programmeLine} numberOfLines={2}>
+                      {leadProgramme.courseName}
+                      {leadProgramme.tuition ? ` · ${leadProgramme.tuition}` : ''}
+                    </Text>
+                  ) : uni.overview ? (
+                    <Text style={styles.programmeLine} numberOfLines={2}>
+                      {uni.overview}
+                    </Text>
+                  ) : null}
 
-      {blogs.length > 0 ? (
-        <View style={styles.blogsWrap}>
-          <SectionHeader title="Admissions Guides" actionLabel="All articles" onViewAll={() => router.push('/blogs')} />
-          {blogs.slice(0, 2).map((blog) => (
-            <Pressable key={blog.id} onPress={() => router.push(`/blogs/${blog.slug}`)}>
-              <Card>
-                <CardContent style={styles.blogContent}>
-                  <Badge variant="outline">{blog.category}</Badge>
-                  <Text style={styles.blogTitle}>{blog.title}</Text>
-                  <Text style={styles.blogExcerpt} numberOfLines={2}>{blog.excerpt}</Text>
+                  <View style={styles.uniBtns}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      style={[styles.flexBtn, styles.touchBtn]}
+                      onPress={() => router.push(`/universities/${uni.id}`)}
+                    >
+                      Details
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="accent"
+                      style={[styles.flexBtn, styles.touchBtn]}
+                      onPress={() => onKnowMore(uni)}
+                    >
+                      Know More
+                    </Button>
+                  </View>
                 </CardContent>
               </Card>
-            </Pressable>
-          ))}
+            )
+          })}
         </View>
-      ) : null}
+      )}
     </View>
+  )
+}
+
+export function AdvisorSupportCard({ onPress }: { onPress: () => void }) {
+  return (
+    <Card style={styles.advisorCard}>
+      <CardContent style={styles.advisorContent}>
+        <View style={styles.advisorIconWrap}>
+          <MessageSquare size={18} color={colors.accent} />
+        </View>
+        <View style={styles.advisorBody}>
+          <Text style={styles.advisorTitle}>Talk to a FESHIA Advisor</Text>
+          <Text style={styles.advisorSub}>
+            Get matched with verified courses, tuition estimates, and visa steps.
+          </Text>
+        </View>
+        <Button size="sm" variant="primary" style={styles.touchBtn} onPress={onPress}>
+          Enquire
+        </Button>
+      </CardContent>
+    </Card>
   )
 }
 
 function SectionHeader({
   title,
   actionLabel = 'View all',
+  accessibilityLabel,
   onViewAll,
 }: {
   title: string
   actionLabel?: string
+  accessibilityLabel?: string
   onViewAll: () => void
 }) {
   return (
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionTitle}>{title}</Text>
-      <Pressable style={styles.linkRow} onPress={onViewAll} hitSlop={8}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? actionLabel}
+        style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
+        onPress={onViewAll}
+        hitSlop={6}
+      >
         <Text style={styles.linkText}>{actionLabel}</Text>
         <ArrowRight size={14} color={colors.accent} />
       </Pressable>
@@ -139,42 +211,154 @@ function SectionHeader({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 14 },
-  blogsWrap: { gap: 14, marginTop: 8 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.foreground },
-  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  linkText: { fontSize: 13.5, fontWeight: '700', color: colors.accent },
-  hList: { gap: 14, paddingRight: 8 },
-  uniCard: { width: 292 },
-  uniContent: { paddingTop: 18, gap: 12 },
-  uniTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  uniName: { fontSize: 16, fontWeight: '700', color: colors.foreground, minHeight: 44, lineHeight: 22 },
-  locRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  locText: { fontSize: 13, color: colors.mutedForeground, flex: 1 },
-  uniBtns: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  flexBtn: { flex: 1 },
-  destGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  section: {
+    gap: 12,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  sectionTitle: {
+    flex: 1,
+    fontSize: 18,
+    fontWeight: '800',
+    color: colors.foreground,
+    lineHeight: 24,
+  },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: MIN_TAP,
+    paddingHorizontal: 4,
+    gap: 4,
+  },
+  linkText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.accent,
+  },
+  destRail: {
+    gap: 12,
+    paddingRight: 4,
+  },
   destCard: {
-    width: '48%',
+    width: 156,
     backgroundColor: colors.card,
-    borderRadius: 18,
+    borderRadius: radii.xl,
     borderWidth: 1,
     borderColor: colors.border,
     overflow: 'hidden',
   },
-  destImg: { width: '100%', height: 104 },
-  destBody: { padding: 14, gap: 5 },
-  destTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  destName: { fontSize: 14.5, fontWeight: '700', color: colors.foreground, flex: 1 },
-  destTag: { fontSize: 12, lineHeight: 17, color: colors.mutedForeground },
-  eventCard: { backgroundColor: colors.secondary, borderColor: '#FBCFE8' },
-  eventContent: { paddingTop: 18, gap: 10 },
-  eventBadgeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  eventDate: { fontSize: 12.5, fontWeight: '600', color: colors.secondaryForeground },
-  eventTitle: { fontSize: 17, fontWeight: '700', color: colors.foreground },
-  eventDesc: { fontSize: 13.5, lineHeight: 19, color: colors.mutedForeground },
-  blogContent: { paddingTop: 18, gap: 8 },
-  blogTitle: { fontSize: 15.5, fontWeight: '700', color: colors.foreground, lineHeight: 21 },
-  blogExcerpt: { fontSize: 13, lineHeight: 19, color: colors.mutedForeground },
+  destImg: {
+    width: '100%',
+    height: 92,
+    backgroundColor: colors.muted,
+  },
+  destBody: {
+    padding: 12,
+    gap: 4,
+  },
+  destName: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: colors.foreground,
+  },
+  destTag: {
+    fontSize: 12,
+    lineHeight: 16.5,
+    color: colors.mutedForeground,
+  },
+  uniList: {
+    gap: 12,
+  },
+  uniContent: {
+    paddingTop: 16,
+    paddingBottom: 16,
+    gap: 10,
+  },
+  uniMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  locRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  locText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: colors.mutedForeground,
+  },
+  uniName: {
+    fontSize: 16.5,
+    fontWeight: '700',
+    color: colors.foreground,
+    lineHeight: 22,
+  },
+  programmeLine: {
+    fontSize: 13,
+    lineHeight: 18.5,
+    color: colors.mutedForeground,
+  },
+  uniBtns: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 4,
+  },
+  flexBtn: {
+    flex: 1,
+  },
+  touchBtn: {
+    minHeight: MIN_TAP,
+  },
+  emptyActions: {
+    gap: 8,
+  },
+  advisorCard: {
+    backgroundColor: colors.secondary,
+    borderColor: '#FBCFE8',
+  },
+  advisorContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 12,
+    paddingTop: 16,
+    paddingBottom: 16,
+  },
+  advisorIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.lg,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: '#FBCFE8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  advisorBody: {
+    flex: 1,
+    minWidth: 160,
+    gap: 2,
+  },
+  advisorTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.foreground,
+  },
+  advisorSub: {
+    fontSize: 12.5,
+    lineHeight: 17.5,
+    color: colors.secondaryForeground,
+  },
+  pressed: {
+    opacity: 0.85,
+  },
 })

@@ -1,13 +1,16 @@
 import { Image } from 'expo-image'
 import { useLocalSearchParams } from 'expo-router'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { usePublicBlog } from '@/api/publicApi'
 import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
 import { EmptyState, LoadingState, ScreenHeader } from '@/components/ui/StateViews'
 import { formatDate } from '@/lib/utils'
 import { colors, radii } from '@/theme/tokens'
+
+const MIN_TAP = Platform.OS === 'android' ? 48 : 44
 
 export default function BlogDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>()
@@ -15,7 +18,7 @@ export default function BlogDetailScreen() {
 
   if (blogQuery.isLoading) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <LoadingState label="Loading article..." />
       </SafeAreaView>
     )
@@ -23,33 +26,81 @@ export default function BlogDetailScreen() {
 
   if (blogQuery.isError || !blogQuery.data) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <View style={styles.padded}>
           <ScreenHeader title="Article" showBack />
-          <EmptyState title="Article Not Found" description="This article is unavailable." />
+          <View style={styles.stateWrap}>
+            <EmptyState
+              title="Article Not Found"
+              description="This article could not be loaded right now."
+              action={
+                blogQuery.isError ? (
+                  <Button
+                    variant="accent"
+                    size="sm"
+                    style={styles.touchBtn}
+                    accessibilityLabel="Retry loading article"
+                    onPress={() => blogQuery.refetch()}
+                  >
+                    Retry
+                  </Button>
+                ) : undefined
+              }
+            />
+          </View>
         </View>
       </SafeAreaView>
     )
   }
 
   const post = blogQuery.data
+  const paragraphs = post.content
+    .split(/\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean)
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.container}>
-        <ScreenHeader eyebrow={post.category} title={post.title} showBack />
-        <Image source={{ uri: post.coverImage }} style={styles.cover} contentFit="cover" />
-        <View style={styles.meta}>
-          <Badge variant="outline">{post.authorType}</Badge>
-          <Text style={styles.metaText}>
-            By {post.authorName} · {formatDate(post.publishedAt)}
-          </Text>
+        <View style={styles.contentColumn}>
+          <ScreenHeader title={post.title} showBack />
+
+          <View style={styles.metaCard}>
+            <View style={styles.badgeRow}>
+              <Badge variant="secondary">{post.category}</Badge>
+              <Badge variant="outline">
+                {post.authorType === 'ADMIN' ? 'Editorial' : 'Student Story'}
+              </Badge>
+            </View>
+            <Text style={styles.metaText} maxFontSizeMultiplier={2}>
+              By {post.authorName} · {formatDate(post.publishedAt)}
+            </Text>
+          </View>
+
+          <Image
+            source={{ uri: post.coverImage }}
+            style={styles.cover}
+            contentFit="cover"
+            accessibilityLabel={`${post.title} cover image`}
+          />
+
+          <Card>
+            <CardContent style={styles.body}>
+              {post.excerpt ? (
+                <Text style={styles.lead} maxFontSizeMultiplier={2}>
+                  {post.excerpt}
+                </Text>
+              ) : null}
+              <View style={styles.prose}>
+                {paragraphs.map((paragraph, idx) => (
+                  <Text key={idx} style={styles.content} maxFontSizeMultiplier={2}>
+                    {paragraph}
+                  </Text>
+                ))}
+              </View>
+            </CardContent>
+          </Card>
         </View>
-        <Card>
-          <CardContent style={styles.body}>
-            <Text style={styles.content}>{post.content}</Text>
-          </CardContent>
-        </Card>
       </ScrollView>
     </SafeAreaView>
   )
@@ -57,11 +108,51 @@ export default function BlogDetailScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  padded: { flex: 1, padding: 16 },
-  container: { padding: 16, paddingBottom: 36, gap: 12 },
-  cover: { width: '100%', height: 180, borderRadius: radii.xl },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  metaText: { fontSize: 12.5, color: colors.mutedForeground },
-  body: { paddingTop: 14 },
-  content: { fontSize: 14, lineHeight: 22, color: colors.foreground },
+  padded: { flex: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24 },
+  stateWrap: { flex: 1, justifyContent: 'center' },
+  container: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 36 },
+  contentColumn: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: 14 },
+  metaCard: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    padding: 14,
+    gap: 8,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+  },
+  metaText: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: colors.mutedForeground,
+  },
+  cover: {
+    width: '100%',
+    height: 200,
+    borderRadius: radii.xl,
+    backgroundColor: colors.muted,
+  },
+  body: { paddingTop: 18, gap: 14 },
+  lead: {
+    fontSize: 15.5,
+    fontWeight: '600',
+    lineHeight: 24,
+    color: colors.foreground,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  prose: { gap: 14 },
+  content: {
+    fontSize: 16,
+    lineHeight: 26,
+    color: colors.foreground,
+  },
+  touchBtn: { minHeight: MIN_TAP },
 })
+

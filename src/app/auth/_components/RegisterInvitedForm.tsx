@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { CheckCircle2 } from 'lucide-react-native'
+import { AlertCircle, CheckCircle2 } from 'lucide-react-native'
 import { StyleSheet, Text, View } from 'react-native'
 import { FormInput } from '@/components/forms/FormInput'
 import { Badge } from '@/components/ui/Badge'
@@ -21,6 +21,7 @@ export type RegisterValues = z.infer<typeof registerSchema>
 export function RegisterInvitedForm({
   enquiry,
   isPending,
+  submitError,
   onSubmit,
 }: {
   enquiry: {
@@ -31,10 +32,12 @@ export function RegisterInvitedForm({
     destinationCountry: string
   }
   isPending: boolean
+  submitError?: string | null
   onSubmit: (values: RegisterValues) => void | Promise<void>
 }) {
   const form = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
+    mode: 'onTouched',
     defaultValues: {
       fullName: enquiry.fullName,
       email: enquiry.email,
@@ -57,23 +60,33 @@ export function RegisterInvitedForm({
       <View style={styles.verifiedBox}>
         <View style={styles.verifiedTop}>
           <CheckCircle2 size={16} color={colors.success} />
-          <Text style={styles.verifiedTitle}>Verified Enquiry Linked</Text>
+          <Text style={styles.verifiedTitle} maxFontSizeMultiplier={2}>
+            Verified Enquiry Linked
+          </Text>
         </View>
         <View style={styles.verifiedMeta}>
           <Badge variant="outline">{enquiry.referenceNumber}</Badge>
-          <Text style={styles.verifiedSub}>
+          <Text style={styles.verifiedSub} maxFontSizeMultiplier={2}>
             {enquiry.universityName ?? enquiry.destinationCountry}
           </Text>
         </View>
       </View>
 
-      <FormInput control={form.control} name="fullName" label="Full Name" required />
+      <FormInput
+        control={form.control}
+        name="fullName"
+        label="Full Name"
+        required
+        autoComplete="name"
+        returnKeyType="next"
+      />
       <FormInput
         control={form.control}
         name="email"
         label="Email Address"
         required
         editable={false}
+        hint="Locked to your invited enquiry email."
         style={styles.readOnlyInput}
       />
       <FormInput
@@ -83,6 +96,8 @@ export function RegisterInvitedForm({
         required
         placeholder="+233 244 551 902"
         keyboardType="phone-pad"
+        autoComplete="tel"
+        returnKeyType="next"
       />
       <FormInput
         control={form.control}
@@ -91,10 +106,25 @@ export function RegisterInvitedForm({
         required
         placeholder="Minimum 6 characters"
         secureTextEntry
+        autoComplete="new-password"
+        returnKeyType="done"
+        onSubmitEditing={() => form.handleSubmit(onSubmit)()}
       />
+
+      {submitError ? (
+        <View style={styles.errorBanner} accessibilityLiveRegion="polite">
+          <AlertCircle size={16} color={colors.destructive} />
+          <Text style={styles.errorBannerText} maxFontSizeMultiplier={2}>
+            {submitError}
+          </Text>
+        </View>
+      ) : null}
+
       <Button
         variant="accent"
+        fullWidth
         loading={isPending}
+        accessibilityLabel="Create student account and link enquiry"
         onPress={() => form.handleSubmit(onSubmit)()}
       >
         Create Account & Link Enquiry
@@ -104,18 +134,60 @@ export function RegisterInvitedForm({
 }
 
 const styles = StyleSheet.create({
-  form: { gap: 14 },
+  form: {
+    gap: 14,
+  },
   verifiedBox: {
     backgroundColor: colors.successBg,
     borderWidth: 1,
     borderColor: colors.successBorder,
     borderRadius: radii.lg,
     padding: 12,
+    gap: 8,
+  },
+  verifiedTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 6,
   },
-  verifiedTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  verifiedTitle: { fontSize: 13, fontWeight: '700', color: colors.success },
-  verifiedMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  verifiedSub: { fontSize: 12.5, color: colors.foreground },
-  readOnlyInput: { backgroundColor: colors.secondary },
+  verifiedTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.success,
+    flexShrink: 1,
+  },
+  verifiedMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  verifiedSub: {
+    fontSize: 13,
+    lineHeight: 18.5,
+    color: colors.foreground,
+    flexShrink: 1,
+  },
+  readOnlyInput: {
+    backgroundColor: colors.muted,
+    color: colors.mutedForeground,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: 'rgba(220, 38, 38, 0.07)',
+    borderWidth: 1,
+    borderColor: 'rgba(220, 38, 38, 0.28)',
+    borderRadius: radii.md,
+    padding: 12,
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18.5,
+    fontWeight: '600',
+    color: colors.destructive,
+  },
 })

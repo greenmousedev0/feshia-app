@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { ShieldAlert } from 'lucide-react-native'
-import { Alert, StyleSheet, Text, View } from 'react-native'
+import { AlertCircle, ShieldAlert } from 'lucide-react-native'
+import { Platform, StyleSheet, Text, View } from 'react-native'
 import { useRegisterInvited, useValidateInvitation } from '@/api/authApi'
 import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
 import { Button } from '@/components/ui/Button'
@@ -10,74 +11,175 @@ import { useAuth } from '@/store/authStore'
 import { colors, radii } from '@/theme/tokens'
 import { RegisterInvitedForm, type RegisterValues } from './_components/RegisterInvitedForm'
 
+const MIN_TAP = Platform.OS === 'android' ? 48 : 44
+
 export default function RegisterInvitedScreen() {
   const { token = '' } = useLocalSearchParams<{ token?: string }>()
   const router = useRouter()
   const { login } = useAuth()
   const validationQuery = useValidateInvitation(token)
   const registerMutation = useRegisterInvited()
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   const handleSubmit = async (values: RegisterValues) => {
+    setSubmitError(null)
     try {
       const user = await registerMutation.mutateAsync({ token, ...values })
       login(user)
       router.replace('/workspace/student')
     } catch (err) {
-      Alert.alert('Registration Failed', err instanceof Error ? err.message : 'Unable to register')
+      setSubmitError(err instanceof Error ? err.message : 'Unable to complete registration.')
     }
   }
 
   return (
-    <KeyboardAwareScreen>
+    <KeyboardAwareScreen contentStyle={styles.screenContent}>
       <ScreenHeader
-        eyebrow="Invited Registration"
         title="Link Your Enquiry"
-        description="Single-use advisor link registration atomically connects your new student account to your existing enquiry."
+        description="Single-use advisor link registration connects your new student account to your existing enquiry."
         showBack
       />
 
       <Card>
         <CardHeader>
           <CardTitle>Complete Student Account</CardTitle>
-          <CardDescription>Token: {token || 'None provided'}</CardDescription>
+          <CardDescription>
+            {token ? `Invitation token: ${token}` : 'No invitation token provided'}
+          </CardDescription>
         </CardHeader>
         <CardContent style={styles.body}>
           {!token ? (
             <View style={styles.noticeBox}>
-              <ShieldAlert size={28} color={colors.warning} />
-              <Text style={styles.noticeText}>
-                A personalized invitation token is required to register and link an enquiry.
+              <ShieldAlert size={26} color={colors.warning} />
+              <Text style={styles.noticeTitle} maxFontSizeMultiplier={2}>
+                Invitation Token Required
               </Text>
-              <Button
-                variant="outline"
-                onPress={() =>
-                  router.replace({
-                    pathname: '/auth/register',
-                    params: { token: 'fsh-inv-daniel-2026' },
-                  })
-                }
-              >
-                Preview Demo Invitation (Daniel Boateng)
-              </Button>
+              <Text style={styles.noticeText} maxFontSizeMultiplier={2}>
+                Ask your FESHIA advisor for your personalized registration link, or preview the
+                sample student invitation below.
+              </Text>
+              <View style={styles.actionStack}>
+                <Button
+                  variant="outline"
+                  fullWidth
+                  accessibilityLabel="Preview sample student invitation for Daniel Boateng"
+                  onPress={() =>
+                    router.replace({
+                      pathname: '/auth/register',
+                      params: { token: 'fsh-inv-daniel-2026' },
+                    })
+                  }
+                >
+                  Preview Demo Invitation (Daniel Boateng)
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  fullWidth
+                  style={styles.touchBtn}
+                  accessibilityLabel="Return to sign in screen"
+                  onPress={() => router.replace('/auth/login')}
+                >
+                  Return to Sign In
+                </Button>
+              </View>
             </View>
           ) : validationQuery.isLoading ? (
             <LoadingState label="Validating single-use invitation token..." />
+          ) : validationQuery.isError ? (
+            <View style={styles.errorBox}>
+              <AlertCircle size={26} color={colors.destructive} />
+              <Text style={styles.errorText} maxFontSizeMultiplier={2}>
+                Could not verify this invitation token. Check your connection and try again.
+              </Text>
+              <View style={styles.actionStack}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  fullWidth
+                  style={styles.touchBtn}
+                  accessibilityLabel="Retry invitation validation"
+                  onPress={() => validationQuery.refetch()}
+                >
+                  Retry Verification
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  fullWidth
+                  style={styles.touchBtn}
+                  accessibilityLabel="Return to sign in screen"
+                  onPress={() => router.replace('/auth/login')}
+                >
+                  Return to Sign In
+                </Button>
+              </View>
+            </View>
           ) : !validationQuery.data?.valid ? (
             <View style={styles.errorBox}>
               <ShieldAlert size={26} color={colors.destructive} />
-              <Text style={styles.errorText}>
+              <Text style={styles.errorText} maxFontSizeMultiplier={2}>
                 {validationQuery.data?.reason ?? 'Invalid invitation'}
               </Text>
-              <Button variant="outline" size="sm" onPress={() => router.replace('/auth/login')}>
-                Return to Sign In
-              </Button>
+              <View style={styles.actionStack}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  fullWidth
+                  style={styles.touchBtn}
+                  accessibilityLabel="Return to sign in screen"
+                  onPress={() => router.replace('/auth/login')}
+                >
+                  Return to Sign In
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  fullWidth
+                  style={styles.touchBtn}
+                  accessibilityLabel="Preview sample valid invitation"
+                  onPress={() =>
+                    router.replace({
+                      pathname: '/auth/register',
+                      params: { token: 'fsh-inv-daniel-2026' },
+                    })
+                  }
+                >
+                  Preview Sample Invitation
+                </Button>
+              </View>
             </View>
           ) : (
-            <RegisterInvitedForm
-              enquiry={validationQuery.data.enquiry}
-              isPending={registerMutation.isPending}
-              onSubmit={handleSubmit}
-            />
+            <View style={styles.validWrap}>
+              {validationQuery.data.hasExistingAccount ? (
+                <View style={styles.warningBanner}>
+                  <ShieldAlert size={18} color={colors.warning} />
+                  <View style={styles.warningCopy}>
+                    <Text style={styles.warningText} maxFontSizeMultiplier={2}>
+                      An account for {validationQuery.data.enquiry.email} already exists. Sign in
+                      instead to access your workspace.
+                    </Text>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      fullWidth
+                      style={styles.touchBtn}
+                      accessibilityLabel="Sign in to existing account"
+                      onPress={() => router.replace('/auth/login')}
+                    >
+                      Sign In Instead
+                    </Button>
+                  </View>
+                </View>
+              ) : null}
+
+              <RegisterInvitedForm
+                enquiry={validationQuery.data.enquiry}
+                isPending={registerMutation.isPending}
+                submitError={submitError}
+                onSubmit={handleSubmit}
+              />
+            </View>
           )}
         </CardContent>
       </Card>
@@ -86,15 +188,79 @@ export default function RegisterInvitedScreen() {
 }
 
 const styles = StyleSheet.create({
-  body: { paddingTop: 4 },
-  noticeBox: { alignItems: 'center', gap: 12, paddingVertical: 16 },
-  noticeText: { fontSize: 13, color: colors.mutedForeground, textAlign: 'center' },
-  errorBox: {
+  screenContent: {
+    paddingTop: 12,
+    paddingBottom: 32,
+  },
+  body: {
+    paddingTop: 4,
+  },
+  validWrap: {
+    gap: 14,
+  },
+  noticeBox: {
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: colors.warningBg,
+    borderWidth: 1,
+    borderColor: colors.warningBorder,
     borderRadius: radii.lg,
     padding: 16,
   },
-  errorText: { fontSize: 13, fontWeight: '600', color: colors.destructive, textAlign: 'center' },
+  noticeTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.foreground,
+    textAlign: 'center',
+  },
+  noticeText: {
+    fontSize: 13.5,
+    lineHeight: 19.5,
+    color: colors.mutedForeground,
+    textAlign: 'center',
+  },
+  warningBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: colors.warningBg,
+    borderWidth: 1,
+    borderColor: colors.warningBorder,
+    borderRadius: radii.lg,
+    padding: 12,
+  },
+  warningCopy: {
+    flex: 1,
+    gap: 10,
+  },
+  warningText: {
+    fontSize: 13,
+    lineHeight: 18.5,
+    fontWeight: '600',
+    color: colors.warning,
+  },
+  errorBox: {
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: 'rgba(220, 38, 38, 0.07)',
+    borderWidth: 1,
+    borderColor: 'rgba(220, 38, 38, 0.28)',
+    borderRadius: radii.lg,
+    padding: 16,
+  },
+  errorText: {
+    fontSize: 13.5,
+    lineHeight: 19.5,
+    fontWeight: '600',
+    color: colors.destructive,
+    textAlign: 'center',
+  },
+  actionStack: {
+    width: '100%',
+    gap: 8,
+    marginTop: 4,
+  },
+  touchBtn: {
+    minHeight: MIN_TAP,
+  },
 })
