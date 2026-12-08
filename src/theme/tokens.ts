@@ -1,0 +1,45 @@
+export const colors = {
+  background: '#FAF9FB',
+  foreground: '#141419',
+  card: '#FFFFFF',
+  cardForeground: '#141419',
+  primary: '#141419',
+  primaryForeground: '#FFFFFF',
+  secondary: '#FDF2F8',
+  secondaryForeground: '#831843',
+  muted: '#F4F1F5',
+  mutedForeground: '#64616D',
+  accent: '#ED268F',
+  accentForeground: '#FFFFFF',
+  destructive: '#DC2626',
+  destructiveForeground: '#FFFFFF',
+  border: '#ECE7EE',
+  input: '#DCD4E0',
+  ring: '#ED268F',
+  success: '#059669',
+  successBg: '#ECFDF5',
+  successBorder: '#A7F3D0',
+  warning: '#B45309',
+  warningBg: '#FFFBEB',
+  warningBorder: '#FDE68A',
+  info: '#1D4ED8',
+  infoBg: '#EFF6FF',
+  infoBorder: '#BFDBFE',
+} as const
+
+export const radii = {
+  sm: 6,
+  md: 8,
+  lg: 12,
+  xl: 16,
+  full: 9999,
+} as const
+
+export const spacing = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+  xxl: 32,
+} as const
