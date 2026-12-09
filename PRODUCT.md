@@ -14,7 +14,7 @@ Secondary users are FESHIA internal staff operating role-scoped workspaces: cust
 
 ## Product Purpose
 
-FESHIA (Edufacts Consulting / Greenmouse Technologies) guides students from initial university and destination discovery through AI-assisted research, consultant enquiries, and a 13-stage managed admissions workflow, mirroring the domain models and NestJS API contracts (`/api/v1`) of `feshia-web`.
+FESHIA (Greenmouse Technologies) guides students from initial university and destination discovery through AI-assisted research, consultant enquiries, and a 13-stage managed admissions workflow, mirroring the domain models and NestJS API contracts (`/api/v1`) of `feshia-web`.
 
 ## Positioning
 
@@ -35,7 +35,7 @@ Combines a verified 6-destination university directory and AI deep search/guidan
 
 ## Brand Commitments
 
-- **Name & attribution:** FESHIA — Edufacts Consulting.
+- **Name & attribution:** FESHIA.
 - **Preserved assets:** `assets/images/icon.png`, `assets/images/feshia-wordmark.png`, `assets/images/splash-icon.png`, and adaptive icon assets in `assets/images/`.
 - **Voice:** Direct, trustworthy admissions guidance without hype or unverified claims.
 

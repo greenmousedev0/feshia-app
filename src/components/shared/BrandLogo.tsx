@@ -6,7 +6,7 @@ const iconAsset = require('../../../assets/images/icon.png')
 const wordmarkAsset = require('../../../assets/images/feshia-wordmark.png')
 
 export function BrandLogo({
-  subtitle = 'Edufacts Consulting',
+  subtitle,
   compact = false,
 }: {
   subtitle?: string

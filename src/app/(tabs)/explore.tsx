@@ -82,7 +82,7 @@ export default function ExploreScreen() {
   const missionCopy =
     aboutContent?.ourMission ??
     aboutContent?.mission ??
-    'Edufacts Consulting connects prospective students worldwide with verified universities and structured admissions guidance.'
+    'FESHIA connects prospective students worldwide with verified universities and structured admissions guidance.'
   const storyCopy = aboutContent?.ourStory
 
   const contactContent = contactQuery.data?.content
@@ -127,7 +127,7 @@ export default function ExploreScreen() {
 
         {aboutQuery.data ? (
           <View style={styles.section}>
-            <Text style={styles.sectionHeading}>About Edufacts / FESHIA</Text>
+            <Text style={styles.sectionHeading}>About FESHIA</Text>
             <Card>
               <CardContent style={styles.infoBody}>
                 <Text style={styles.infoText}>{missionCopy}</Text>

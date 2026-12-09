@@ -1,6 +1,6 @@
 # FESHIA Mobile App (Expo / React Native)
 
-Cross-platform Expo mobile app for **FESHIA** (Edufacts Consulting / Greenmouse Technologies), mirroring the domain models, RBAC workflows, and API contracts of [`Greenmouse-Experts/feshia-web`](https://github.com/Greenmouse-Experts/feshia-web).
+Cross-platform Expo mobile app for **FESHIA** (Greenmouse Technologies), mirroring the domain models, RBAC workflows, and API contracts of [`Greenmouse-Experts/feshia-web`](https://github.com/Greenmouse-Experts/feshia-web).
 
 ## Tech Stack
 
