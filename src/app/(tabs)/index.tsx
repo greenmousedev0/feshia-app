@@ -13,6 +13,7 @@ import {
   FeaturedUniversitiesSection,
   StudyDestinationsRail,
 } from './_components/HomeSections'
+import { UniversityImageSlider } from './_components/UniversitySlider'
 
 export default function HomeScreen() {
   const { openChat, openEnquiryModal } = useUiStore()
@@ -89,6 +90,11 @@ export default function HomeScreen() {
           }}
           onOpenAiSearch={() => router.push('/(tabs)/ai-search')}
           onOpenChat={openChat}
+        />
+
+        <UniversityImageSlider
+          universities={visibleUniversities}
+          destinations={destinationsQuery.data ?? []}
         />
 
         <StudyDestinationsRail destinations={visibleDestinations} />
