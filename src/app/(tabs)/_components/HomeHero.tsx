@@ -1,4 +1,4 @@
-import { Bot, Search, Sparkles, X } from 'lucide-react-native'
+import { ArrowRight, Bot, Search, Sparkles, X } from 'lucide-react-native'
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { BrandLogo } from '@/components/shared/BrandLogo'
 import { colors, radii } from '@/theme/tokens'
@@ -39,12 +39,20 @@ export function HomeHero({
       <View style={styles.headingBlock}>
         <Text style={styles.title}>Find your university</Text>
         <Text style={styles.subtitle}>
-          Search verified institutions, tuition, and visa pathways across 6 study destinations.
+          Search verified institutions, tuition, and visa pathways across global study destinations.
         </Text>
       </View>
 
       <View style={styles.searchBar}>
-        <Search size={18} color={colors.mutedForeground} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open search page"
+          onPress={onSubmitSearch}
+          style={styles.searchIconBtn}
+          hitSlop={4}
+        >
+          <Search size={18} color={colors.mutedForeground} />
+        </Pressable>
         <TextInput
           value={searchQuery}
           onChangeText={onChangeSearch}
@@ -78,6 +86,20 @@ export function HomeHero({
           <Text style={styles.aiBtnText}>AI</Text>
         </Pressable>
       </View>
+
+      {hasQuery ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`View all search results for ${searchQuery.trim()}`}
+          onPress={onSubmitSearch}
+          style={({ pressed }) => [styles.searchCtaRow, pressed && styles.pressed]}
+        >
+          <Text style={styles.searchCtaText} numberOfLines={1}>
+            View all results for “{searchQuery.trim()}”
+          </Text>
+          <ArrowRight size={14} color={colors.accent} />
+        </Pressable>
+      ) : null}
     </View>
   )
 }
@@ -144,6 +166,31 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     color: colors.foreground,
     paddingVertical: 6,
+  },
+  searchIconBtn: {
+    minWidth: 32,
+    minHeight: MIN_TAP,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  searchCtaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    minHeight: MIN_TAP,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radii.lg,
+    backgroundColor: colors.secondary,
+    borderWidth: 1,
+    borderColor: '#FBCFE8',
+  },
+  searchCtaText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.secondaryForeground,
   },
   iconBtn: {
     minWidth: MIN_TAP,

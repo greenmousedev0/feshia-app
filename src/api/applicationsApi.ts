@@ -1,12 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  USE_MOCK_DB,
   apiClient,
-  delay,
   extractPaginationMeta,
   unwrapEnvelope,
 } from './client'
-import { db } from './mockDb'
 import type {
   ActivityAttachment,
   ActivityType,
@@ -361,26 +358,6 @@ export function useApplicationsStats() {
   return useQuery({
     queryKey: applicationsKeys.stats,
     queryFn: async (): Promise<ApplicationStats> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        const pendingHandovers = db.transfers.filter(
-          (t) => t.status === 'PENDING',
-        ).length
-        const acceptedHandovers = db.transfers.filter(
-          (t) => t.status === 'ACCEPTED',
-        ).length
-        const activeProcessing = db.applications.filter(
-          (a) =>
-            !['Admission Completed', 'Not Proceeding', 'Closed'].includes(
-              a.processingStatus,
-            ),
-        ).length
-        const completed = db.applications.filter(
-          (a) => a.processingStatus === 'Admission Completed',
-        ).length
-        return { pendingHandovers, acceptedHandovers, activeProcessing, completed }
-      }
-
       const raw = await apiClient.get<unknown>('/applications/stats')
       const data = isRecord(raw) ? raw : {}
       const byStatus = isRecord(data.byStatus) ? data.byStatus : {}
@@ -420,53 +397,6 @@ export function useApplicationsList(filters?: {
     queryFn: async (): Promise<ApplicationsListResult> => {
       const page = filters?.page ?? 1
       const limit = filters?.limit ?? 20
-
-      if (USE_MOCK_DB) {
-        await delay()
-        const pendingTransfers = db.transfers
-          .filter((t) => t.status === 'PENDING')
-          .map((t) => ({
-            transfer: t,
-            enquiry: db.enquiries.find((e) => e.id === t.enquiryId)!,
-          }))
-          .filter((item) => Boolean(item.enquiry))
-
-        let records = db.applications
-          .map((app) => ({
-            application: app,
-            enquiry: db.enquiries.find((e) => e.id === app.enquiryId)!,
-          }))
-          .filter((item) => Boolean(item.enquiry))
-
-        if (filters?.status && filters.status !== 'ALL') {
-          records = records.filter(
-            (r) => r.application.processingStatus === filters.status,
-          )
-        }
-        if (filters?.search?.trim()) {
-          const q = filters.search.toLowerCase()
-          records = records.filter(
-            (r) =>
-              r.enquiry.fullName.toLowerCase().includes(q) ||
-              r.enquiry.referenceNumber.toLowerCase().includes(q) ||
-              (r.enquiry.universityName ?? '').toLowerCase().includes(q),
-          )
-        }
-
-        const total = records.length
-        const start = (page - 1) * limit
-        const paged = records.slice(start, start + limit)
-        return {
-          pendingTransfers,
-          records: paged,
-          meta: {
-            total,
-            page,
-            limit,
-            totalPages: Math.max(1, Math.ceil(total / Math.max(1, limit))),
-          },
-        }
-      }
 
       const statusCode =
         filters?.status && filters.status !== 'ALL'
@@ -548,23 +478,6 @@ export function useApplicationDetail(applicationId: string) {
     queryKey: applicationsKeys.detail(applicationId),
     enabled: Boolean(applicationId),
     queryFn: async (): Promise<ApplicationDetailData> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        const application = db.applications.find((a) => a.id === applicationId)
-        if (!application) throw new Error('Application record not found')
-        const enquiry = db.enquiries.find((e) => e.id === application.enquiryId)
-        if (!enquiry) throw new Error('Enquiry not found')
-        const transfer =
-          db.transfers.find((t) => t.enquiryId === enquiry.id) ?? null
-        const activities = db.activities
-          .filter((a) => a.enquiryId === enquiry.id)
-          .sort(
-            (a, b) =>
-              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-          )
-        return { application, enquiry, transfer, activities }
-      }
-
       const raw = await apiClient.get<unknown>(
         `/applications/${encodeURIComponent(applicationId)}`,
       )
@@ -637,52 +550,11 @@ export function useAcceptHandover() {
   return useMutation({
     mutationFn: async ({
       transferId,
-      adminId,
-      adminName,
     }: {
       transferId: string
       adminId?: string
       adminName?: string
     }) => {
-      if (USE_MOCK_DB) {
-        await delay(240)
-        const transfer = db.transfers.find((t) => t.id === transferId)
-        if (!transfer) throw new Error('Handover not found')
-        transfer.status = 'ACCEPTED'
-        transfer.acceptedAt = new Date().toISOString()
-
-        const appRecord: ApplicationRecord = {
-          id: `app-${Date.now()}`,
-          enquiryId: transfer.enquiryId,
-          ownerAdminId: adminId ?? 'app-admin-1',
-          ownerAdminName: adminName ?? 'Application Admin',
-          processingStatus: 'Handover Accepted',
-          importantDates: [],
-          internalNotes: transfer.handoverNotes,
-          updatedAt: new Date().toISOString(),
-        }
-        db.applications.unshift(appRecord)
-
-        const enquiry = db.enquiries.find((e) => e.id === transfer.enquiryId)
-        if (enquiry) {
-          enquiry.studentFacingStatus = 'In Application Review'
-        }
-
-        db.auditLogs.unshift({
-          id: `aud-${Date.now()}`,
-          actorId: adminId ?? 'app-admin-1',
-          actorName: adminName ?? 'Application Admin',
-          actorRole: 'APPLICATION_ADMIN',
-          action: 'HANDOVER_ACCEPTED',
-          entityType: 'ApplicationRecord',
-          entityId: enquiry?.referenceNumber ?? transfer.enquiryId,
-          metadata: { fromRep: transfer.fromRepName },
-          createdAt: new Date().toISOString(),
-        })
-
-        return appRecord
-      }
-
       // Server derives accepting admin from auth token; no body sent
       return apiClient.post<unknown>(
         `/applications/handovers/${encodeURIComponent(transferId)}/accept`,
@@ -707,56 +579,6 @@ export function useUpdateApplicationStatus(applicationId: string) {
       adminId?: string
       adminName?: string
     }): Promise<ApplicationRecord> => {
-      if (USE_MOCK_DB) {
-        await delay(200)
-        const app = db.applications.find((a) => a.id === applicationId)
-        if (!app) throw new Error('Application record not found')
-        app.processingStatus = payload.processingStatus
-        if (payload.internalNotes !== undefined) {
-          app.internalNotes = payload.internalNotes.trim()
-        }
-        if (payload.importantDates !== undefined) {
-          app.importantDates = normalizeImportantDates(payload.importantDates)
-        }
-        app.updatedAt = new Date().toISOString()
-
-        const enquiry = db.enquiries.find((e) => e.id === app.enquiryId)
-        if (enquiry) {
-          enquiry.studentFacingStatus = payload.processingStatus
-        }
-
-        db.activities.unshift({
-          id: `act-${Date.now()}`,
-          enquiryId: app.enquiryId,
-          adminId: payload.adminId ?? app.ownerAdminId,
-          adminName: payload.adminName ?? app.ownerAdminName,
-          studentId: null,
-          type: 'STATUS_CHANGE',
-          notes: `Application processing stage updated to "${payload.processingStatus}".`,
-          isInternal: true,
-          followUpAt: null,
-          createdAt: new Date().toISOString(),
-        })
-
-        const visibleNote = payload.studentVisibleNote?.trim()
-        if (visibleNote) {
-          db.activities.unshift({
-            id: `act-${Date.now() + 1}`,
-            enquiryId: app.enquiryId,
-            adminId: payload.adminId ?? app.ownerAdminId,
-            adminName: payload.adminName ?? app.ownerAdminName,
-            studentId: null,
-            type: 'NOTE',
-            notes: visibleNote,
-            isInternal: false,
-            followUpAt: null,
-            createdAt: new Date().toISOString(),
-          })
-        }
-
-        return app
-      }
-
       const body: Record<string, unknown> = {
         processingStatus: mapApplicationStatusToCode(payload.processingStatus),
       }
@@ -802,7 +624,7 @@ export function useUpdateApplicationStatus(applicationId: string) {
 
 export function useAddApplicationActivity(
   applicationId: string,
-  enquiryId: string,
+  _enquiryId?: string,
 ) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -814,28 +636,6 @@ export function useAddApplicationActivity(
       adminId?: string
       adminName?: string
     }): Promise<LeadActivity> => {
-      if (USE_MOCK_DB) {
-        await delay(180)
-        const activity: LeadActivity = {
-          id: `act-${Date.now()}`,
-          enquiryId,
-          adminId: payload.adminId ?? 'app-admin-1',
-          adminName: payload.adminName ?? 'Application Admin',
-          studentId: null,
-          type: payload.type,
-          notes: payload.notes,
-          attachments:
-            payload.attachments && payload.attachments.length > 0
-              ? payload.attachments
-              : undefined,
-          isInternal: payload.isInternal,
-          followUpAt: null,
-          createdAt: new Date().toISOString(),
-        }
-        db.activities.unshift(activity)
-        return activity
-      }
-
       const body: Record<string, unknown> = {
         type: payload.type,
         notes: payload.notes,

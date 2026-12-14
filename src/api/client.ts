@@ -4,9 +4,6 @@ import type { PaginationMeta, User } from './types'
 export const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_URL || 'https://feshia-api.onrender.com/api/v1'
 
-export const USE_MOCK_DB =
-  (process.env.EXPO_PUBLIC_USE_MOCK_DB ?? 'false') !== 'false'
-
 export const REQUEST_TIMEOUT_MS = 20_000
 
 export const ACCESS_TOKEN_KEY = 'feshia_access_token'
@@ -18,9 +15,6 @@ const REFRESH_EXCLUDED_PATHS = [
   '/auth/refresh',
   '/auth/register-invited',
 ]
-
-export const delay = (ms = 160) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 // ---------------------------------------------------------------------------
 // Token & Auth Storage (in-memory cache backed by AsyncStorage)
@@ -466,6 +460,9 @@ async function performSingleFlightRefresh(): Promise<string> {
     }
 
     await setAuthTokens(payload.accessToken, payload.refreshToken)
+    if (payload.user) {
+      await AsyncStorage.setItem(CURRENT_USER_KEY, JSON.stringify(payload.user))
+    }
     return payload.accessToken
   })().finally(() => {
     refreshInFlight = null

@@ -2,12 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Platform, Share } from 'react-native'
 import {
   apiClient,
-  delay,
   extractPaginationMeta,
   unwrapEnvelope,
-  USE_MOCK_DB,
 } from './client'
-import { db } from './mockDb'
 import { normalizeUniversity } from './publicApi'
 import { normalizePaymentRecord } from './studentApi'
 import type {
@@ -119,71 +116,6 @@ export const adminKeys = {
   payments: (params?: AdminPaymentsParams) => ['admin', 'payments', params ?? {}] as const,
   paymentDetail: (id: string) => ['admin', 'payment-detail', id] as const,
 }
-
-// ---------------------------------------------------------------------------
-// Mock State (used only when USE_MOCK_DB is true)
-// ---------------------------------------------------------------------------
-
-let mockSyncCountries = [...DEFAULT_SYNC_COUNTRIES]
-
-let mockPaymentConfig: PaymentConfig = {
-  enabled: true,
-  amount: 50000,
-  currency: 'NGN',
-  description: 'FESHIA Application Processing Fee',
-  publicKeyConfigured: true,
-  publicKey: 'pk_test_feshia_mock',
-}
-
-const mockPayments: StudentPayment[] = [
-  {
-    id: 'pay-1',
-    enquiryId: 'enq-1',
-    enquiryReference: 'FSH-2026-1042',
-    studentId: 'usr-student-1',
-    studentName: 'Amara Okafor',
-    studentEmail: 'amara.okafor@example.com',
-    amount: 50000,
-    currency: 'NGN',
-    status: 'PAID',
-    reference: 'FSH-PAY-20261201-01',
-    description: 'FESHIA Application Processing Fee',
-    customMessage: 'Please complete your processing fee to initiate UCL application.',
-    channel: 'card',
-    gatewayResponse: 'Successful',
-    paidAt: '2026-12-01T10:25:00Z',
-    createdAt: '2026-12-01T10:20:00Z',
-    student: {
-      id: 'usr-student-1',
-      name: 'Amara Okafor',
-      email: 'amara.okafor@example.com',
-    },
-    enquiry: {
-      id: 'enq-1',
-      referenceNumber: 'FSH-2026-1042',
-      programmeInterest: 'MSc Data Science & Artificial Intelligence',
-      destinationCountry: 'United Kingdom',
-    },
-  },
-  {
-    id: 'pay-2',
-    enquiryId: 'enq-2',
-    enquiryReference: 'FSH-2026-1088',
-    studentId: 'usr-student-2',
-    studentName: 'Kofi Mensah',
-    studentEmail: 'kofi.mensah@example.com',
-    amount: 50000,
-    currency: 'NGN',
-    status: 'PENDING',
-    reference: 'FSH-PAY-20261210-02',
-    description: 'FESHIA Application Processing Fee',
-    customMessage: 'Awaiting transfer confirmation.',
-    channel: null,
-    gatewayResponse: null,
-    paidAt: null,
-    createdAt: '2026-12-10T14:15:00Z',
-  },
-]
 
 // ---------------------------------------------------------------------------
 // Normalizers
@@ -490,10 +422,6 @@ export function useAdminUsers() {
   return useQuery({
     queryKey: adminKeys.users,
     queryFn: async (): Promise<User[]> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        return [...db.users]
-      }
       const raw = await apiClient.get<unknown>('/admin/users')
       const list = Array.isArray(raw)
         ? raw
@@ -519,35 +447,6 @@ export function useCreateAdminUser() {
       actorId?: string
       actorName?: string
     }): Promise<User> => {
-      if (USE_MOCK_DB) {
-        await delay(220)
-        if (db.users.some((u) => u.email.toLowerCase() === payload.email.toLowerCase())) {
-          throw new Error('A user with this email already exists.')
-        }
-        const user: User = {
-          id: `usr-${Date.now()}`,
-          name: payload.name.trim(),
-          email: payload.email.trim(),
-          phone: payload.phone.trim(),
-          role: payload.role,
-          status: 'ACTIVE',
-          createdAt: new Date().toISOString(),
-        }
-        db.users.unshift(user)
-        db.auditLogs.unshift({
-          id: `aud-${Date.now()}`,
-          actorId: payload.actorId ?? 'usr-super-1',
-          actorName: payload.actorName ?? 'Super Admin',
-          actorRole: 'SUPER_ADMIN',
-          action: 'USER_CREATED',
-          entityType: 'User',
-          entityId: user.email,
-          metadata: { role: user.role },
-          createdAt: new Date().toISOString(),
-        })
-        return user
-      }
-
       // Note: actorId/actorName are intentionally NOT sent to the live API
       const raw = await apiClient.post<unknown>('/admin/users', {
         name: payload.name.trim(),
@@ -576,27 +475,6 @@ export function useUpdateAdminUser() {
       actorId?: string
       actorName?: string
     }): Promise<User> => {
-      if (USE_MOCK_DB) {
-        await delay(180)
-        const target = db.users.find((u) => u.id === payload.userId)
-        if (!target) throw new Error('User not found')
-        target.name = payload.name.trim()
-        target.phone = payload.phone.trim()
-        target.role = payload.role
-        db.auditLogs.unshift({
-          id: `aud-${Date.now()}`,
-          actorId: payload.actorId ?? 'usr-super-1',
-          actorName: payload.actorName ?? 'Super Admin',
-          actorRole: 'SUPER_ADMIN',
-          action: 'USER_UPDATED',
-          entityType: 'User',
-          entityId: target.email,
-          metadata: { role: target.role },
-          createdAt: new Date().toISOString(),
-        })
-        return { ...target }
-      }
-
       const raw = await apiClient.patch<unknown>(
         `/admin/users/${encodeURIComponent(payload.userId)}`,
         {
@@ -620,35 +498,12 @@ export function useToggleUserStatus() {
     mutationFn: async ({
       userId,
       status,
-      actorId,
-      actorName,
     }: {
       userId: string
       status?: UserStatus
       actorId?: string
       actorName?: string
     }): Promise<User> => {
-      if (USE_MOCK_DB) {
-        await delay(180)
-        const user = db.users.find((u) => u.id === userId)
-        if (!user) throw new Error('User not found')
-        const nextStatus: UserStatus =
-          status ?? (user.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')
-        user.status = nextStatus
-        db.auditLogs.unshift({
-          id: `aud-${Date.now()}`,
-          actorId: actorId ?? 'usr-super-1',
-          actorName: actorName ?? 'Super Admin',
-          actorRole: 'SUPER_ADMIN',
-          action: 'USER_STATUS_UPDATED',
-          entityType: 'User',
-          entityId: user.email,
-          metadata: { status: user.status },
-          createdAt: new Date().toISOString(),
-        })
-        return { ...user }
-      }
-
       let nextStatus = status
       if (!nextStatus) {
         const cached = queryClient.getQueryData<User[]>(adminKeys.users)
@@ -674,32 +529,11 @@ export function useDeleteAdminUser() {
   return useMutation({
     mutationFn: async ({
       userId,
-      actorId,
-      actorName,
     }: {
       userId: string
       actorId?: string
       actorName?: string
     }): Promise<void> => {
-      if (USE_MOCK_DB) {
-        await delay(180)
-        const idx = db.users.findIndex((u) => u.id === userId)
-        if (idx === -1) throw new Error('User not found')
-        const [removed] = db.users.splice(idx, 1)
-        db.auditLogs.unshift({
-          id: `aud-${Date.now()}`,
-          actorId: actorId ?? 'usr-super-1',
-          actorName: actorName ?? 'Super Admin',
-          actorRole: 'SUPER_ADMIN',
-          action: 'USER_DELETED',
-          entityType: 'User',
-          entityId: removed.email,
-          metadata: { role: removed.role },
-          createdAt: new Date().toISOString(),
-        })
-        return
-      }
-
       await apiClient.delete<unknown>(
         `/admin/users/${encodeURIComponent(userId)}`,
       )
@@ -715,12 +549,6 @@ export function useResendUserVerification() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (userId: string): Promise<{ message: string }> => {
-      if (USE_MOCK_DB) {
-        await delay(180)
-        const user = db.users.find((u) => u.id === userId)
-        if (!user) throw new Error('User not found')
-        return { message: `Verification email resent to ${user.email}.` }
-      }
       const raw = await apiClient.post<unknown>(
         `/admin/users/${encodeURIComponent(userId)}/resend-verification`,
       )
@@ -730,6 +558,7 @@ export function useResendUserVerification() {
       }
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: adminKeys.users })
       queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] })
     },
   })
@@ -747,37 +576,6 @@ export function useAuditLogs(params: AuditLogsParams = {}) {
   return useQuery({
     queryKey: adminKeys.auditLogs({ role: params.role, search, page }),
     queryFn: async (): Promise<PaginatedResult<AuditLog>> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        let filtered = [...db.auditLogs]
-        if (role) {
-          filtered = filtered.filter((l) => l.actorRole === role)
-        }
-        if (search) {
-          const q = search.toLowerCase()
-          filtered = filtered.filter(
-            (l) =>
-              l.actorName.toLowerCase().includes(q) ||
-              l.action.toLowerCase().includes(q) ||
-              l.entityType.toLowerCase().includes(q) ||
-              l.entityId.toLowerCase().includes(q),
-          )
-        }
-        const limit = 25
-        const total = filtered.length
-        const start = (page - 1) * limit
-        const items = filtered.slice(start, start + limit)
-        return {
-          items,
-          meta: {
-            total,
-            page,
-            limit,
-            totalPages: Math.max(1, Math.ceil(total / limit)),
-          },
-        }
-      }
-
       const raw = await apiClient.getRaw<unknown>('/admin/audit-logs', {
         params: {
           role,
@@ -807,41 +605,6 @@ export function useAdminReports() {
   return useQuery({
     queryKey: adminKeys.reports,
     queryFn: async (): Promise<AdminReportsData> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        const byStatus: Record<string, number> = {}
-        const bySource: Record<string, number> = {}
-        for (const e of db.enquiries) {
-          byStatus[e.leadStatus] = (byStatus[e.leadStatus] ?? 0) + 1
-          bySource[e.source] = (bySource[e.source] ?? 0) + 1
-        }
-        const applicationsByStage: Record<string, number> = {}
-        for (const app of db.applications) {
-          applicationsByStage[app.processingStatus] =
-            (applicationsByStage[app.processingStatus] ?? 0) + 1
-        }
-        const totalUpserted = db.settings.syncHealth.reduce(
-          (acc, s) => acc + s.recordsCount,
-          0,
-        )
-        return {
-          totalEnquiries: db.enquiries.length,
-          invitationsSent: db.invitations.length,
-          invitationsUsed: db.invitations.filter((i) => i.status === 'USED').length,
-          registeredStudentsLinked: db.enquiries.filter((e) => Boolean(e.studentUserId)).length,
-          transferredApplications: db.applications.length,
-          byStatus,
-          bySource,
-          applicationsTotal: db.applications.length,
-          applicationsByStage,
-          cachedUniversities: db.universities.length,
-          totalUpserted,
-          lastSyncedAt: db.settings.lastUniversitySyncAt,
-          syncHealth: [...db.settings.syncHealth],
-          recentSources: [],
-        }
-      }
-
       const [leadsRaw, conversionsRaw, applicationsRaw, syncHealthRaw] =
         await Promise.all([
           apiClient.get<unknown>('/admin/reports/leads'),
@@ -886,23 +649,6 @@ export function useSystemSettings() {
   return useQuery({
     queryKey: adminKeys.settings,
     queryFn: async (): Promise<LiveAdminSettings> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        const totalUpserted = db.settings.syncHealth.reduce(
-          (acc, s) => acc + s.recordsCount,
-          0,
-        )
-        return {
-          invitation_token_expiry_hours: db.settings.invitationExpiryHours,
-          university_sync_countries: [...mockSyncCountries],
-          cachedUniversities: db.universities.length,
-          totalUpserted,
-          syncHealth: [...db.settings.syncHealth],
-          recentSources: [],
-          lastUniversitySyncAt: db.settings.lastUniversitySyncAt,
-        }
-      }
-
       const [settingsRaw, syncHealthRaw] = await Promise.all([
         apiClient.get<unknown>('/admin/settings'),
         apiClient.get<unknown>('/admin/reports/sync-health').catch(() => null),
@@ -953,25 +699,6 @@ export function useUpdateSystemSettings() {
       invitation_token_expiry_hours: number
       university_sync_countries: string[]
     }): Promise<LiveAdminSettings> => {
-      if (USE_MOCK_DB) {
-        await delay(200)
-        db.settings.invitationExpiryHours = payload.invitation_token_expiry_hours
-        mockSyncCountries = [...payload.university_sync_countries]
-        const totalUpserted = db.settings.syncHealth.reduce(
-          (acc, s) => acc + s.recordsCount,
-          0,
-        )
-        return {
-          invitation_token_expiry_hours: db.settings.invitationExpiryHours,
-          university_sync_countries: [...mockSyncCountries],
-          cachedUniversities: db.universities.length,
-          totalUpserted,
-          syncHealth: [...db.settings.syncHealth],
-          recentSources: [],
-          lastUniversitySyncAt: db.settings.lastUniversitySyncAt,
-        }
-      }
-
       const raw = await apiClient.patch<unknown>('/admin/settings', {
         settings: {
           invitation_token_expiry_hours: payload.invitation_token_expiry_hours,
@@ -1020,28 +747,6 @@ export function useTriggerUniversitySync() {
           ? payload.countries
           : DEFAULT_SYNC_COUNTRIES
 
-      if (USE_MOCK_DB) {
-        await delay(450)
-        const now = new Date().toISOString()
-        db.settings.lastUniversitySyncAt = now
-        db.settings.syncHealth = db.settings.syncHealth.map((s) => ({
-          ...s,
-          lastSync: now,
-        }))
-        db.auditLogs.unshift({
-          id: `aud-${Date.now()}`,
-          actorId: payload?.actorId ?? 'usr-super-1',
-          actorName: payload?.actorName ?? 'Super Admin',
-          actorRole: 'SUPER_ADMIN',
-          action: 'UNIVERSITY_SYNC_TRIGGERED',
-          entityType: 'System',
-          entityId: 'manual-sync',
-          metadata: { countries: countries.join(', ') },
-          createdAt: now,
-        })
-        return { ok: true }
-      }
-
       return apiClient.post<unknown>('/admin/universities/sync', {
         countries,
       })
@@ -1065,10 +770,6 @@ export function useReindexEmbeddings() {
       entityType?: string
       forceReindex?: boolean
     }): Promise<{ message: string }> => {
-      if (USE_MOCK_DB) {
-        await delay(350)
-        return { message: 'AI search embeddings reindexed successfully.' }
-      }
       const raw = await apiClient.post<unknown>(
         '/admin/search/reindex-embeddings',
         {
@@ -1109,39 +810,6 @@ export function useAdminUniversities(params: AdminUniversitiesParams = {}) {
       limit,
     }),
     queryFn: async (): Promise<PaginatedResult<University>> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        let filtered = [...db.universities]
-        if (search) {
-          const q = search.toLowerCase()
-          filtered = filtered.filter(
-            (u) =>
-              u.name.toLowerCase().includes(q) ||
-              u.country.toLowerCase().includes(q) ||
-              (u.domain?.toLowerCase().includes(q) ?? false),
-          )
-        }
-        if (country) {
-          filtered = filtered.filter(
-            (u) => u.country.toLowerCase() === country.toLowerCase(),
-          )
-        }
-        if (featuredOnly) {
-          filtered = filtered.filter((u) => u.isFeatured)
-        }
-        const total = filtered.length
-        const start = (page - 1) * limit
-        return {
-          items: filtered.slice(start, start + limit),
-          meta: {
-            total,
-            page,
-            limit,
-            totalPages: Math.max(1, Math.ceil(total / limit)),
-          },
-        }
-      }
-
       const raw = await apiClient.getRaw<unknown>('/public/universities', {
         params: {
           search,
@@ -1168,18 +836,6 @@ export function useAdminCountries() {
   return useQuery({
     queryKey: adminKeys.countries,
     queryFn: async (): Promise<string[]> => {
-      if (USE_MOCK_DB) {
-        await delay(100)
-        const set = new Set<string>()
-        for (const u of db.universities) {
-          if (u.country.trim()) set.add(u.country.trim())
-        }
-        for (const c of DEFAULT_SYNC_COUNTRIES) {
-          set.add(c)
-        }
-        return Array.from(set).sort((a, b) => a.localeCompare(b))
-      }
-
       const raw = await apiClient.get<unknown>('/public/countries')
       const list = Array.isArray(raw)
         ? raw
@@ -1211,14 +867,6 @@ export function useToggleUniversityFeatured() {
       universityId: string
       isFeatured: boolean
     }): Promise<University> => {
-      if (USE_MOCK_DB) {
-        await delay(180)
-        const uni = db.universities.find((u) => u.id === universityId)
-        if (!uni) throw new Error('University not found')
-        uni.isFeatured = isFeatured
-        return { ...uni }
-      }
-
       const raw = await apiClient.patch<unknown>(
         `/admin/universities/${encodeURIComponent(universityId)}/featured`,
         { isFeatured },
@@ -1267,10 +915,6 @@ export function useAdminPaymentSettings() {
   return useQuery({
     queryKey: adminKeys.paymentSettings,
     queryFn: async (): Promise<PaymentConfig> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        return { ...mockPaymentConfig }
-      }
       const raw = await apiClient.get<unknown>('/admin/payment-settings')
       return normalizePaymentConfig(raw)
     },
@@ -1291,14 +935,6 @@ export function useUpdatePaymentSettings() {
         amount: Number(payload.amount),
         currency: payload.currency.trim() || 'NGN',
         description: payload.description.trim(),
-      }
-      if (USE_MOCK_DB) {
-        await delay(200)
-        mockPaymentConfig = {
-          ...mockPaymentConfig,
-          ...cleanBody,
-        }
-        return { ...mockPaymentConfig }
       }
       const raw = await apiClient.patch<unknown>(
         '/admin/payment-settings',
@@ -1321,45 +957,6 @@ export function useAdminPaymentStats(period: PaymentStatsPeriod = 'all_time') {
   return useQuery({
     queryKey: adminKeys.paymentStats(period),
     queryFn: async (): Promise<PaymentStats> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        const paid = mockPayments.filter((p) => p.status === 'PAID')
-        const pending = mockPayments.filter((p) => p.status === 'PENDING')
-        const failed = mockPayments.filter((p) => p.status === 'FAILED')
-        const revenueAmount = paid.reduce((acc, p) => acc + p.amount, 0)
-        const outstandingAmount = pending.reduce((acc, p) => acc + p.amount, 0)
-        return {
-          totalTransactions: mockPayments.length,
-          paidCount: paid.length,
-          pendingCount: pending.length,
-          failedCount: failed.length,
-          paidRate: mockPayments.length
-            ? Math.round((paid.length / mockPayments.length) * 100)
-            : 0,
-          revenueAmount,
-          revenueCurrency: mockPaymentConfig.currency,
-          revenuePaidCount: paid.length,
-          averagePaymentAmount: paid.length ? revenueAmount / paid.length : null,
-          outstandingAmount,
-          outstandingCount: pending.length,
-          growthPercent: period === 'all_time' ? null : 12.5,
-          configuredFee: {
-            enabled: mockPaymentConfig.enabled,
-            amount: mockPaymentConfig.amount,
-            currency: mockPaymentConfig.currency,
-          },
-          timeseries: [
-            {
-              period: '2026-12',
-              revenue: revenueAmount,
-              paidCount: paid.length,
-              transactions: mockPayments.length,
-            },
-          ],
-          generatedAt: new Date().toISOString(),
-        }
-      }
-
       const raw = await apiClient.get<unknown>('/payments/stats', {
         params: { period },
       })
@@ -1378,37 +975,6 @@ export function useAdminPayments(params: AdminPaymentsParams = {}) {
   return useQuery({
     queryKey: adminKeys.payments({ page, limit, search, status }),
     queryFn: async (): Promise<PaginatedResult<StudentPayment>> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        let filtered = [...mockPayments]
-        if (status) {
-          filtered = filtered.filter(
-            (p) => p.status.toUpperCase() === status.toUpperCase(),
-          )
-        }
-        if (search) {
-          const q = search.toLowerCase()
-          filtered = filtered.filter(
-            (p) =>
-              p.reference.toLowerCase().includes(q) ||
-              (p.studentName?.toLowerCase().includes(q) ?? false) ||
-              (p.studentEmail?.toLowerCase().includes(q) ?? false) ||
-              (p.enquiryReference?.toLowerCase().includes(q) ?? false),
-          )
-        }
-        const total = filtered.length
-        const start = (page - 1) * limit
-        return {
-          items: filtered.slice(start, start + limit),
-          meta: {
-            total,
-            page,
-            limit,
-            totalPages: Math.max(1, Math.ceil(total / limit)),
-          },
-        }
-      }
-
       const raw = await apiClient.getRaw<unknown>('/payments', {
         params: {
           page,
@@ -1440,10 +1006,6 @@ export function useAdminPaymentDetail(paymentId: string | null) {
     enabled: Boolean(paymentId),
     queryFn: async (): Promise<StudentPayment | null> => {
       if (!paymentId) return null
-      if (USE_MOCK_DB) {
-        await delay(120)
-        return mockPayments.find((p) => p.id === paymentId) ?? null
-      }
       const raw = await apiClient.get<unknown>(
         `/payments/${encodeURIComponent(paymentId)}`,
       )
@@ -1463,21 +1025,6 @@ export function useDownloadPaymentReceipt() {
       paymentId: string
       reference?: string | null
     }): Promise<ReceiptDownloadResult> => {
-      if (USE_MOCK_DB) {
-        await delay(200)
-        const filename = `feshia-receipt-${reference || paymentId}.pdf`
-        await Share.share({
-          title: filename,
-          message: `FESHIA Payment Receipt (${reference || paymentId})`,
-        }).catch(() => undefined)
-        return {
-          filename,
-          contentType: 'application/pdf',
-          size: 1024,
-          downloaded: true,
-        }
-      }
-
       const { blob, contentType, filename: serverFilename } =
         await apiClient.getBlob(
           `/payments/${encodeURIComponent(paymentId)}/receipt`,

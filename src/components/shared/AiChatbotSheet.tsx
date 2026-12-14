@@ -122,6 +122,7 @@ export function AiChatbotSheet() {
           renderItem={({ item }) => (
             <ChatMessageBubble
               msg={item}
+              onNavigateSource={closeChat}
               onTalkToConsultant={() => {
                 closeChat()
                 openEnquiryModal({ source: 'AI_CHATBOT' })

@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiClient, delay, USE_MOCK_DB } from './client'
-import { db } from './mockDb'
+import { apiClient } from './client'
 import {
   fromApiCmsKey,
   normalizeCmsSection,
@@ -176,10 +175,6 @@ export function useCmsBlogs() {
   return useQuery({
     queryKey: cmsKeys.blogs,
     queryFn: async (): Promise<BlogPost[]> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        return db.blogs.map(normalizeBlogPost)
-      }
       const raw = await apiClient.get<unknown>('/cms/blogs')
       const list = Array.isArray(raw) ? raw : []
       return list.map(normalizeBlogPost)
@@ -193,34 +188,6 @@ export function useSaveCmsBlog() {
     mutationFn: async (payload: SaveCmsBlogPayload): Promise<BlogPost> => {
       const trimmedCover = nonEmpty(payload.coverImage)
       const cleanedImages = cleanImageList(payload.images)
-
-      if (USE_MOCK_DB) {
-        await delay(220)
-        const post: BlogPost = {
-          id: `blog-${Date.now()}`,
-          title: payload.title.trim(),
-          slug: payload.title
-            .trim()
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/(^-|-$)/g, ''),
-          excerpt: payload.excerpt.trim(),
-          content: payload.content.trim(),
-          coverImage:
-            trimmedCover ??
-            'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1000&q=80',
-          images: cleanedImages && cleanedImages.length > 0 ? cleanedImages : undefined,
-          authorId: payload.authorId ?? 'usr-art-1',
-          authorName: payload.authorName ?? 'Article Admin',
-          authorType: 'ADMIN',
-          category: payload.category.trim(),
-          status: payload.status,
-          publishedAt:
-            payload.status === 'APPROVED' ? new Date().toISOString() : null,
-        }
-        db.blogs.unshift(post)
-        return post
-      }
 
       const body: Record<string, unknown> = {
         title: payload.title.trim(),
@@ -261,34 +228,6 @@ export function useUpdateCmsBlog() {
       const cleanedImages =
         payload.images !== undefined ? cleanImageList(payload.images) : undefined
 
-      if (USE_MOCK_DB) {
-        await delay(200)
-        const blog = db.blogs.find((b) => b.id === blogId)
-        if (!blog) throw new Error('Blog not found')
-        if (payload.title !== undefined) {
-          blog.title = payload.title.trim()
-          blog.slug = blog.title
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/(^-|-$)/g, '')
-        }
-        if (payload.category !== undefined) blog.category = payload.category.trim()
-        if (payload.excerpt !== undefined) blog.excerpt = payload.excerpt.trim()
-        if (payload.content !== undefined) blog.content = payload.content.trim()
-        if (payload.status !== undefined) {
-          blog.status = payload.status
-          blog.publishedAt =
-            payload.status === 'APPROVED'
-              ? (blog.publishedAt ?? new Date().toISOString())
-              : null
-        }
-        if (trimmedCover) blog.coverImage = trimmedCover
-        if (cleanedImages !== undefined) {
-          blog.images = cleanedImages.length > 0 ? cleanedImages : undefined
-        }
-        return normalizeBlogPost(blog)
-      }
-
       const body: Record<string, unknown> = {}
       if (payload.title !== undefined) body.title = payload.title.trim()
       if (payload.content !== undefined) body.content = payload.content.trim()
@@ -324,18 +263,6 @@ export function useModerateBlog() {
       decision: 'APPROVED' | 'REJECTED'
       rejectionReason?: string
     }): Promise<BlogPost> => {
-      if (USE_MOCK_DB) {
-        await delay(200)
-        const blog = db.blogs.find((b) => b.id === blogId)
-        if (!blog) throw new Error('Blog not found')
-        blog.status = decision
-        blog.rejectionReason =
-          decision === 'REJECTED' ? (rejectionReason ?? 'Needs revision') : null
-        blog.publishedAt =
-          decision === 'APPROVED' ? new Date().toISOString() : null
-        return normalizeBlogPost(blog)
-      }
-
       const raw = await apiClient.patch<unknown>(
         `/cms/blogs/${encodeURIComponent(blogId)}/moderate`,
         {
@@ -357,13 +284,6 @@ export function useDeleteCmsBlog() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (blogId: string): Promise<void> => {
-      if (USE_MOCK_DB) {
-        await delay(160)
-        const idx = db.blogs.findIndex((b) => b.id === blogId)
-        if (idx === -1) throw new Error('Blog not found')
-        db.blogs.splice(idx, 1)
-        return
-      }
       await apiClient.delete<unknown>(`/cms/blogs/${encodeURIComponent(blogId)}`)
     },
     onSuccess: () => {
@@ -405,10 +325,6 @@ export function useCmsEvents() {
   return useQuery({
     queryKey: cmsKeys.events,
     queryFn: async (): Promise<EventItem[]> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        return db.events.map(normalizeEventItem)
-      }
       const raw = await apiClient.get<unknown>('/cms/events')
       const list = Array.isArray(raw) ? raw : []
       return list.map(normalizeEventItem)
@@ -422,25 +338,6 @@ export function useCreateCmsEvent() {
     mutationFn: async (payload: CreateCmsEventPayload): Promise<EventItem> => {
       const trimmedImage = nonEmpty(payload.imageUrl)
       const cleanedImages = cleanImageList(payload.images)
-
-      if (USE_MOCK_DB) {
-        await delay(200)
-        const evt: EventItem = {
-          id: `evt-${Date.now()}`,
-          title: payload.title.trim(),
-          description: payload.description.trim(),
-          imageUrl:
-            trimmedImage ??
-            'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1000&q=80',
-          images: cleanedImages && cleanedImages.length > 0 ? cleanedImages : undefined,
-          eventDate: payload.eventDate,
-          locationOrLink: payload.locationOrLink.trim(),
-          isVirtual: payload.isVirtual,
-          isPublished: payload.isPublished,
-        }
-        db.events.unshift(evt)
-        return evt
-      }
 
       const body: Record<string, unknown> = {
         title: payload.title.trim(),
@@ -479,29 +376,6 @@ export function useUpdateCmsEvent() {
         payload.imageUrl !== undefined ? nonEmpty(payload.imageUrl) : undefined
       const cleanedImages =
         payload.images !== undefined ? cleanImageList(payload.images) : undefined
-
-      if (USE_MOCK_DB) {
-        await delay(180)
-        const evt = db.events.find((e) => e.id === eventId)
-        if (!evt) throw new Error('Event not found')
-        if (payload.title !== undefined) evt.title = payload.title.trim()
-        if (payload.description !== undefined) {
-          evt.description = payload.description.trim()
-        }
-        if (payload.eventDate !== undefined) evt.eventDate = payload.eventDate
-        if (payload.locationOrLink !== undefined) {
-          evt.locationOrLink = payload.locationOrLink.trim()
-        }
-        if (payload.isVirtual !== undefined) evt.isVirtual = payload.isVirtual
-        if (payload.isPublished !== undefined) {
-          evt.isPublished = payload.isPublished
-        }
-        if (trimmedImage) evt.imageUrl = trimmedImage
-        if (cleanedImages !== undefined) {
-          evt.images = cleanedImages.length > 0 ? cleanedImages : undefined
-        }
-        return normalizeEventItem(evt)
-      }
 
       const body: Record<string, unknown> = {}
       if (payload.title !== undefined) body.title = payload.title.trim()
@@ -545,14 +419,6 @@ export function useToggleEventPublish() {
       const nextPublished =
         typeof input === 'string' ? !(current?.isPublished ?? false) : input.isPublished
 
-      if (USE_MOCK_DB) {
-        await delay(140)
-        const evt = db.events.find((e) => e.id === eventId)
-        if (!evt) throw new Error('Event not found')
-        evt.isPublished = typeof input === 'string' ? !evt.isPublished : input.isPublished
-        return normalizeEventItem(evt)
-      }
-
       const raw = await apiClient.patch<unknown>(
         `/cms/events/${encodeURIComponent(eventId)}`,
         { isPublished: nextPublished },
@@ -571,13 +437,6 @@ export function useDeleteCmsEvent() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (eventId: string): Promise<void> => {
-      if (USE_MOCK_DB) {
-        await delay(160)
-        const idx = db.events.findIndex((e) => e.id === eventId)
-        if (idx === -1) throw new Error('Event not found')
-        db.events.splice(idx, 1)
-        return
-      }
       await apiClient.delete<unknown>(
         `/cms/events/${encodeURIComponent(eventId)}`,
       )
@@ -615,12 +474,6 @@ export function useCmsFaqs() {
   return useQuery({
     queryKey: cmsKeys.faqs,
     queryFn: async (): Promise<FaqItem[]> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        return db.faqs
-          .map((item, idx) => normalizeFaqItem(item, idx))
-          .sort((a, b) => a.sortOrder - b.sortOrder)
-      }
       const raw = await apiClient.get<unknown>('/cms/faqs')
       const list = Array.isArray(raw) ? raw : []
       return list
@@ -635,20 +488,6 @@ export function useCreateCmsFaq() {
   return useMutation({
     mutationFn: async (payload: CreateCmsFaqPayload): Promise<FaqItem> => {
       const sortOrder = payload.sortOrder ?? 1
-
-      if (USE_MOCK_DB) {
-        await delay(180)
-        const faq: FaqItem = {
-          id: `faq-${Date.now()}`,
-          question: payload.question.trim(),
-          answer: payload.answer.trim(),
-          category: payload.category,
-          isPublished: payload.isPublished,
-          sortOrder: payload.sortOrder ?? db.faqs.length + 1,
-        }
-        db.faqs.push(faq)
-        return faq
-      }
 
       const raw = await apiClient.post<unknown>('/cms/faqs', {
         question: payload.question.trim(),
@@ -673,20 +512,6 @@ export function useUpdateCmsFaq() {
       faqId,
       ...payload
     }: UpdateCmsFaqPayload): Promise<FaqItem> => {
-      if (USE_MOCK_DB) {
-        await delay(160)
-        const faq = db.faqs.find((f) => f.id === faqId)
-        if (!faq) throw new Error('FAQ not found')
-        if (payload.question !== undefined) faq.question = payload.question.trim()
-        if (payload.answer !== undefined) faq.answer = payload.answer.trim()
-        if (payload.category !== undefined) faq.category = payload.category
-        if (payload.sortOrder !== undefined) faq.sortOrder = payload.sortOrder
-        if (payload.isPublished !== undefined) {
-          faq.isPublished = payload.isPublished
-        }
-        return normalizeFaqItem(faq)
-      }
-
       const body: Record<string, unknown> = {}
       if (payload.question !== undefined) body.question = payload.question.trim()
       if (payload.answer !== undefined) body.answer = payload.answer.trim()
@@ -721,14 +546,6 @@ export function useToggleFaqPublish() {
       const nextPublished =
         typeof input === 'string' ? !(current?.isPublished ?? false) : input.isPublished
 
-      if (USE_MOCK_DB) {
-        await delay(140)
-        const faq = db.faqs.find((f) => f.id === faqId)
-        if (!faq) throw new Error('FAQ not found')
-        faq.isPublished = typeof input === 'string' ? !faq.isPublished : input.isPublished
-        return normalizeFaqItem(faq)
-      }
-
       const raw = await apiClient.patch<unknown>(
         `/cms/faqs/${encodeURIComponent(faqId)}`,
         { isPublished: nextPublished },
@@ -746,13 +563,6 @@ export function useDeleteCmsFaq() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (faqId: string): Promise<void> => {
-      if (USE_MOCK_DB) {
-        await delay(160)
-        const idx = db.faqs.findIndex((f) => f.id === faqId)
-        if (idx === -1) throw new Error('FAQ not found')
-        db.faqs.splice(idx, 1)
-        return
-      }
       await apiClient.delete<unknown>(`/cms/faqs/${encodeURIComponent(faqId)}`)
     },
     onSuccess: () => {
@@ -768,20 +578,6 @@ export function useReorderCmsFaqs() {
     mutationFn: async (
       items: { id: string; sortOrder: number }[],
     ): Promise<FaqItem[]> => {
-      if (USE_MOCK_DB) {
-        await delay(160)
-        const orderMap = new Map(items.map((item) => [item.id, item.sortOrder]))
-        for (const faq of db.faqs) {
-          const nextOrder = orderMap.get(faq.id)
-          if (nextOrder !== undefined) {
-            faq.sortOrder = nextOrder
-          }
-        }
-        return db.faqs
-          .map((item, idx) => normalizeFaqItem(item, idx))
-          .sort((a, b) => a.sortOrder - b.sortOrder)
-      }
-
       // Route order matters: call /cms/faqs/reorder, never /cms/faqs/{id}
       const raw = await apiClient.patch<unknown>('/cms/faqs/reorder', { items })
       if (Array.isArray(raw)) {
@@ -813,10 +609,6 @@ export function useCmsSections() {
   return useQuery({
     queryKey: cmsKeys.sections,
     queryFn: async (): Promise<CmsSection[]> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        return db.cmsSections.map((s) => normalizeAdminCmsSection(s))
-      }
       const raw = await apiClient.get<unknown>('/cms/sections')
       return normalizeAdminCmsList(raw)
     },
@@ -829,13 +621,6 @@ export function useCmsSection(sectionKey: string) {
     enabled: Boolean(sectionKey),
     queryFn: async (): Promise<CmsSection | null> => {
       const normalizedAppKey = fromApiCmsKey(sectionKey)
-      if (USE_MOCK_DB) {
-        await delay()
-        const found = db.cmsSections.find(
-          (s) => fromApiCmsKey(s.sectionKey) === normalizedAppKey,
-        )
-        return found ? normalizeAdminCmsSection(found, normalizedAppKey) : null
-      }
       const apiKey = toApiCmsKey(normalizedAppKey)
       const raw = await apiClient.get<unknown>(
         `/cms/sections/${encodeURIComponent(apiKey)}`,
@@ -851,26 +636,12 @@ export function useUpdateCmsSection() {
     mutationFn: async ({
       sectionKey,
       content,
-      updatedBy,
     }: {
       sectionKey: CmsSection['sectionKey']
       content: Record<string, string>
       updatedBy?: string
     }): Promise<CmsSection> => {
       const normalizedAppKey = fromApiCmsKey(sectionKey)
-
-      if (USE_MOCK_DB) {
-        await delay(200)
-        const sec = db.cmsSections.find(
-          (s) => fromApiCmsKey(s.sectionKey) === normalizedAppKey,
-        )
-        if (!sec) throw new Error('CMS section not found')
-        sec.content = { ...sec.content, ...content }
-        sec.updatedBy = updatedBy ?? sec.updatedBy ?? 'Article Admin'
-        sec.updatedAt = new Date().toISOString()
-        return normalizeAdminCmsSection(sec, normalizedAppKey)
-      }
-
       const apiKey = toApiCmsKey(normalizedAppKey)
       const raw = await apiClient.patch<unknown>(
         `/cms/sections/${encodeURIComponent(apiKey)}`,
@@ -894,39 +665,12 @@ export function useUpsertCmsSection() {
     mutationFn: async ({
       sectionKey,
       content,
-      updatedBy,
     }: {
       sectionKey: string
       content: Record<string, string>
       updatedBy?: string
     }): Promise<CmsSection> => {
       const normalizedAppKey = fromApiCmsKey(sectionKey.trim())
-
-      if (USE_MOCK_DB) {
-        await delay(200)
-        const existing = db.cmsSections.find(
-          (s) => fromApiCmsKey(s.sectionKey) === normalizedAppKey,
-        )
-        if (existing) {
-          existing.content = { ...content }
-          existing.updatedBy = updatedBy ?? existing.updatedBy ?? 'Article Admin'
-          existing.updatedAt = new Date().toISOString()
-          return normalizeAdminCmsSection(existing, normalizedAppKey)
-        }
-        const created = normalizeAdminCmsSection(
-          {
-            id: `cms-${Date.now()}`,
-            sectionKey: normalizedAppKey,
-            content,
-            updatedBy: updatedBy ?? 'Article Admin',
-            updatedAt: new Date().toISOString(),
-          },
-          normalizedAppKey,
-        )
-        db.cmsSections.push(created)
-        return created
-      }
-
       const apiKey = toApiCmsKey(normalizedAppKey)
       const raw = await apiClient.post<unknown>('/cms/sections', {
         sectionKey: apiKey,

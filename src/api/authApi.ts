@@ -4,15 +4,12 @@ import { getDefaultStore } from 'jotai'
 import {
   ApiError,
   CURRENT_USER_KEY,
-  USE_MOCK_DB,
   apiClient,
   clearAuthStorage,
-  delay,
   extract_message,
   getAccessToken,
   setAuthTokens,
 } from './client'
-import { db } from './mockDb'
 import type { User, UserRole } from './types'
 import { currentUserAtom, useAuth } from '@/store/authStore'
 
@@ -88,37 +85,26 @@ export const authKeys = {
   invitation: (token: string) => ['auth', 'invitation', token] as const,
 }
 
-async function persistCachedUser(user: User): Promise<void> {
-  await AsyncStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user))
-  getDefaultStore().set(currentUserAtom, user)
+function normalizeUser(user: User): User {
+  return {
+    ...user,
+    status: user.status ?? 'ACTIVE',
+  }
 }
 
-export async function fetchCurrentUser(): Promise<User> {
-  if (USE_MOCK_DB) {
-    await delay(120)
-    const token = await getAccessToken()
-    const rawUser = await AsyncStorage.getItem(CURRENT_USER_KEY)
-    if (rawUser) {
-      try {
-        const parsed = JSON.parse(rawUser) as User | null
-        if (parsed && typeof parsed === 'object') {
-          return parsed
-        }
-      } catch {
-        // Ignore malformed JSON
-      }
-    }
-    if (!token) {
-      await clearAuthStorage()
-      throw new ApiError('Session expired. Please sign in again.', 401)
-    }
-    const fallbackUser = db.users[0]
-    await persistCachedUser(fallbackUser)
-    return fallbackUser
-  }
+async function persistCachedUser(user: User): Promise<void> {
+  const normalized = normalizeUser(user)
+  await AsyncStorage.setItem(CURRENT_USER_KEY, JSON.stringify(normalized))
+  getDefaultStore().set(currentUserAtom, normalized)
+}
+
+export async function fetchCurrentUser(): Promise<User | null> {
+  const token = await getAccessToken()
+  if (!token) return null
 
   try {
-    const user = await apiClient.get<User>('/auth/me')
+    const rawUser = await apiClient.get<User>('/auth/me')
+    const user = normalizeUser(rawUser)
     await persistCachedUser(user)
     return user
   } catch (err) {
@@ -146,26 +132,6 @@ export function useLogin() {
     mutationFn: async ({ email, password }: LoginInput): Promise<AuthSessionResult> => {
       const normalizedEmail = email.trim()
 
-      if (USE_MOCK_DB) {
-        await delay(250)
-        const user = db.users.find((u) => u.email.toLowerCase() === normalizedEmail.toLowerCase())
-        if (!user) {
-          throw new Error('Invalid email or password')
-        }
-        if (user.status === 'INACTIVE' || user.status === 'SUSPENDED') {
-          throw new Error('This account has been deactivated. Contact Super Admin.')
-        }
-        const session: AuthSessionResult = {
-          accessToken: `mock-access-${user.id}`,
-          refreshToken: `mock-refresh-${user.id}`,
-          user,
-        }
-        await setAuthTokens(session.accessToken, session.refreshToken)
-        await persistCachedUser(session.user)
-        queryClient.setQueryData(authKeys.me, session.user)
-        return session
-      }
-
       try {
         const session = await apiClient.post<AuthSessionResult>(
           '/auth/login',
@@ -176,8 +142,10 @@ export function useLogin() {
           await setAuthTokens(session.accessToken, session.refreshToken)
         }
         if (session?.user) {
-          await persistCachedUser(session.user)
-          queryClient.setQueryData(authKeys.me, session.user)
+          const user = normalizeUser(session.user)
+          await persistCachedUser(user)
+          queryClient.setQueryData(authKeys.me, user)
+          return { ...session, user }
         }
         return session
       } catch (err) {
@@ -197,14 +165,12 @@ export function useLogout() {
   return useMutation({
     mutationFn: async (): Promise<void> => {
       try {
-        if (!USE_MOCK_DB) {
-          const token = await getAccessToken()
-          if (token) {
-            try {
-              await apiClient.post('/auth/logout')
-            } catch {
-              // Best-effort server logout; local session must always be cleared
-            }
+        const token = await getAccessToken()
+        if (token) {
+          try {
+            await apiClient.post('/auth/logout')
+          } catch {
+            // Best-effort server logout; local session must always be cleared
           }
         }
       } finally {
@@ -220,11 +186,6 @@ export function useForgotPassword() {
   return useMutation({
     mutationFn: async ({ email }: ForgotPasswordInput): Promise<{ message?: string }> => {
       const normalizedEmail = email.trim()
-
-      if (USE_MOCK_DB) {
-        await delay(200)
-        return { message: 'If an account exists for that email, reset instructions have been sent.' }
-      }
 
       try {
         return await apiClient.post<{ message?: string }>(
@@ -246,14 +207,6 @@ export function useResetPassword() {
   return useMutation({
     mutationFn: async ({ token, newPassword }: ResetPasswordInput): Promise<{ message?: string }> => {
       const trimmedToken = token.trim()
-
-      if (USE_MOCK_DB) {
-        await delay(200)
-        if (!trimmedToken) {
-          throw new Error('Reset token is required')
-        }
-        return { message: 'Your password has been reset. You can now sign in.' }
-      }
 
       try {
         return await apiClient.post<{ message?: string }>(
@@ -277,22 +230,6 @@ export function useVerifyEmail() {
   return useMutation({
     mutationFn: async ({ token }: VerifyEmailInput): Promise<VerifyEmailResult> => {
       const trimmedToken = token.trim()
-
-      if (USE_MOCK_DB) {
-        await delay(200)
-        if (!trimmedToken) {
-          throw new Error('Verification token is required')
-        }
-        const current = await getDefaultStore().get(currentUserAtom)
-        const updatedUser = current
-          ? { ...current, emailVerifiedAt: new Date().toISOString() }
-          : undefined
-        if (updatedUser) {
-          await persistCachedUser(updatedUser)
-          queryClient.setQueryData(authKeys.me, updatedUser)
-        }
-        return { message: 'Email verified successfully.', user: updatedUser }
-      }
 
       try {
         const result = await apiClient.post<VerifyEmailResult>(
@@ -323,17 +260,6 @@ export function useChangePassword() {
       currentPassword,
       newPassword,
     }: ChangePasswordInput): Promise<ChangePasswordResult> => {
-      if (USE_MOCK_DB) {
-        await delay(200)
-        const current = await getDefaultStore().get(currentUserAtom)
-        const updatedUser = current ? { ...current, mustChangePassword: false } : undefined
-        if (updatedUser) {
-          await persistCachedUser(updatedUser)
-          queryClient.setQueryData(authKeys.me, updatedUser)
-        }
-        return { message: 'Password updated successfully.', user: updatedUser }
-      }
-
       const result = await apiClient.post<ChangePasswordResult>('/auth/change-password', {
         currentPassword,
         newPassword,
@@ -365,43 +291,6 @@ export function useValidateInvitation(token: string) {
     enabled: Boolean(token),
     retry: false,
     queryFn: async (): Promise<ValidateInvitationResult> => {
-      if (USE_MOCK_DB) {
-        await delay(200)
-        const inv = db.invitations.find((i) => i.token === token)
-        if (!inv) {
-          return { valid: false, reason: 'Invitation token is invalid or unrecognized.' }
-        }
-        if (inv.status === 'USED') {
-          return { valid: false, reason: 'This single-use registration link has already been used.' }
-        }
-        if (inv.status === 'EXPIRED' || new Date(inv.expiresAt).getTime() < Date.now()) {
-          return {
-            valid: false,
-            reason:
-              'This registration invitation has expired. Request a new link from your FESHIA advisor.',
-          }
-        }
-        const enquiry = db.enquiries.find((e) => e.id === inv.enquiryId)
-        if (!enquiry) {
-          return { valid: false, reason: 'Associated enquiry record not found.' }
-        }
-        const existingUser = db.users.find(
-          (u) => u.email.toLowerCase() === enquiry.email.toLowerCase(),
-        )
-        return {
-          valid: true,
-          enquiry: {
-            id: enquiry.id,
-            referenceNumber: enquiry.referenceNumber,
-            fullName: enquiry.fullName,
-            email: enquiry.email,
-            universityName: enquiry.universityName,
-            destinationCountry: enquiry.destinationCountry,
-          },
-          hasExistingAccount: Boolean(existingUser),
-        }
-      }
-
       try {
         return await apiClient.get<ValidateInvitationResult>('/auth/invitations/validate', {
           params: { token },
@@ -432,94 +321,41 @@ export function useRegisterInvited() {
     mutationFn: async ({
       token,
       fullName,
-      email,
       phone,
       password,
     }: RegisterInvitedInput): Promise<AuthSessionResult> => {
       const name = fullName.trim()
       const trimmedPhone = phone.trim()
 
-      if (USE_MOCK_DB) {
-        await delay(300)
-        const inv = db.invitations.find((i) => i.token === token && i.status === 'SENT')
-        if (!inv) throw new Error('Invalid or expired invitation token.')
+      try {
+        const session = await apiClient.post<AuthSessionResult>(
+          '/auth/register-invited',
+          {
+            token,
+            name,
+            phone: trimmedPhone,
+            password,
+          },
+          { skipAuth: true },
+        )
 
-        const enq = db.enquiries.find((e) => e.id === inv.enquiryId)
-        const targetEmail = email ?? enq?.email ?? ''
-        const existing = db.users.find((u) => u.email.toLowerCase() === targetEmail.toLowerCase())
-        if (existing) {
-          throw new Error('An account with this email already exists. Please sign in to link your enquiry.')
+        if (session?.accessToken) {
+          await setAuthTokens(session.accessToken, session.refreshToken)
+        }
+        if (session?.user) {
+          const user = normalizeUser(session.user)
+          await persistCachedUser(user)
+          queryClient.setQueryData(authKeys.me, user)
+          return { ...session, user }
         }
 
-        const newUser: User = {
-          id: `usr-student-${Date.now()}`,
-          name,
-          email: targetEmail,
-          phone: trimmedPhone,
-          role: 'REGISTERED_STUDENT',
-          status: 'ACTIVE',
-          createdAt: new Date().toISOString(),
-        }
-        db.users.push(newUser)
-        db.studentProfiles.push({
-          id: `prof-${Date.now()}`,
-          userId: newUser.id,
-          educationLevel: 'Prospective Applicant',
-          studyInterest: '',
-          preferredDestinations: [],
-        })
-
-        inv.status = 'USED'
-        inv.usedAt = new Date().toISOString()
-
-        if (enq) {
-          enq.studentUserId = newUser.id
-          enq.registrationStatus = 'Registered'
-        }
-
-        db.auditLogs.unshift({
-          id: `aud-${Date.now()}`,
-          actorId: newUser.id,
-          actorName: newUser.name,
-          actorRole: 'REGISTERED_STUDENT',
-          action: 'INVITED_REGISTRATION_LINKED',
-          entityType: 'Enquiry',
-          entityId: enq?.referenceNumber ?? inv.enquiryId,
-          metadata: { email: targetEmail },
-          createdAt: new Date().toISOString(),
-        })
-
-        const session: AuthSessionResult = {
-          accessToken: `mock-access-${newUser.id}`,
-          refreshToken: `mock-refresh-${newUser.id}`,
-          user: newUser,
-        }
-        await setAuthTokens(session.accessToken, session.refreshToken)
-        await persistCachedUser(session.user)
-        queryClient.setQueryData(authKeys.me, session.user)
         return session
+      } catch (err) {
+        const message = extract_message(err, 'Registration failed')
+        const status = err instanceof ApiError ? err.status : undefined
+        const data = err instanceof ApiError ? err.data : undefined
+        throw new ApiError(message, status, data)
       }
-
-      const session = await apiClient.post<AuthSessionResult>(
-        '/auth/register-invited',
-        {
-          token,
-          name,
-          phone: trimmedPhone,
-          password,
-        },
-        { skipAuth: true },
-      )
-
-      if (session?.accessToken) {
-        await setAuthTokens(session.accessToken, session.refreshToken)
-      }
-      if (session?.user) {
-        await persistCachedUser(session.user)
-        queryClient.setQueryData(authKeys.me, session.user)
-      }
-
-      return session
     },
   })
 }

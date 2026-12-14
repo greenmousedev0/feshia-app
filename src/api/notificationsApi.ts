@@ -1,13 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/store/authStore'
 import {
-  USE_MOCK_DB,
   apiClient,
-  delay,
   extractPaginationMeta,
   unwrapEnvelope,
 } from './client'
-import { db } from './mockDb'
+import { authKeys } from './authApi'
 import type {
   NotificationItem,
   PaginationMeta,
@@ -137,44 +135,6 @@ export function useRoleNotifications(
     }),
     enabled: Boolean(role),
     queryFn: async () => {
-      if (USE_MOCK_DB) {
-        await delay()
-        const roleFiltered = db.notifications
-          .filter((n) => n.recipientRole === role || n.recipientRole === 'ALL')
-          .sort(
-            (a, b) =>
-              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-          )
-
-        const unreadCount = roleFiltered.filter((n) => !n.isRead).length
-        const searched = trimmedSearch
-          ? roleFiltered.filter((n) => {
-              const q = trimmedSearch.toLowerCase()
-              return (
-                n.title.toLowerCase().includes(q) ||
-                n.message.toLowerCase().includes(q) ||
-                n.type.toLowerCase().includes(q)
-              )
-            })
-          : roleFiltered
-
-        const total = searched.length
-        const totalPages = Math.max(1, Math.ceil(total / limit))
-        const start = (page - 1) * limit
-        const items = searched.slice(start, start + limit)
-
-        return {
-          items,
-          meta: {
-            total,
-            page,
-            limit,
-            totalPages,
-            unreadCount,
-          },
-        }
-      }
-
       const queryParams: Record<string, string | number> = { page, limit }
       if (trimmedSearch.length > 0) {
         queryParams.search = trimmedSearch
@@ -216,12 +176,6 @@ export function useMarkNotificationRead(role?: UserRole) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (notificationId: string) => {
-      if (USE_MOCK_DB) {
-        await delay(80)
-        const item = db.notifications.find((n) => n.id === notificationId)
-        if (item) item.isRead = true
-        return item
-      }
       return apiClient.patch<unknown>(
         `/notifications/${encodeURIComponent(notificationId)}/read`,
       )
@@ -241,20 +195,6 @@ export function useMarkAllNotificationsRead(role?: UserRole) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (): Promise<{ markedCount?: number }> => {
-      if (USE_MOCK_DB) {
-        await delay(100)
-        let markedCount = 0
-        db.notifications.forEach((n) => {
-          if (
-            (n.recipientRole === role || n.recipientRole === 'ALL') &&
-            !n.isRead
-          ) {
-            n.isRead = true
-            markedCount += 1
-          }
-        })
-        return { markedCount }
-      }
       const res = await apiClient.patch<{ markedCount?: number } | undefined>(
         '/notifications/read-all',
       )
@@ -277,38 +217,11 @@ export function useUpdateAccountProfile() {
 
   return useMutation({
     mutationFn: async ({
-      userId,
       name,
       phone,
       currentPassword,
       newPassword,
     }: UpdateAccountProfileInput): Promise<User> => {
-      if (USE_MOCK_DB) {
-        await delay(180)
-        const existing = db.users.find((u) => u.id === userId)
-        if (!existing) throw new Error('User account not found')
-        if (name !== undefined) existing.name = name
-        if (phone !== undefined) existing.phone = phone
-
-        db.auditLogs.unshift({
-          id: `aud-${Date.now()}`,
-          actorId: existing.id,
-          actorName: existing.name,
-          actorRole: existing.role,
-          action: 'PROFILE_UPDATED',
-          entityType: 'User',
-          entityId: existing.email,
-          metadata: {
-            ...(name !== undefined ? { name } : {}),
-            ...(phone !== undefined ? { phone } : {}),
-            ...(newPassword ? { passwordChanged: 'true' } : {}),
-          },
-          createdAt: new Date().toISOString(),
-        })
-
-        return { ...existing }
-      }
-
       const payload: Record<string, string> = {}
       if (name !== undefined) {
         payload.name = name
@@ -328,9 +241,7 @@ export function useUpdateAccountProfile() {
       return updatedUser
     },
     onSuccess: async (updatedUser) => {
-      if (USE_MOCK_DB) {
-        await setSession(updatedUser)
-      }
+      queryClient.setQueryData(authKeys.me, updatedUser)
       void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
       void queryClient.invalidateQueries({ queryKey: ['admin', 'audit-logs'] })
       void queryClient.invalidateQueries({ queryKey: ['student', 'profile'] })

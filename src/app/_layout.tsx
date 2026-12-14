@@ -9,7 +9,6 @@ import { KeyboardProvider } from 'react-native-keyboard-controller'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { authKeys, fetchCurrentUser } from '@/api/authApi'
 import {
-  USE_MOCK_DB,
   getAccessToken,
   registerUnauthorizedCallback,
 } from '@/api/client'
@@ -52,15 +51,15 @@ function AuthSessionBootstrap() {
     if (!isHydrated || restoredRef.current) return
     restoredRef.current = true
 
-    if (USE_MOCK_DB) return
-
     void (async () => {
       const token = await getAccessToken()
       if (!token) return
       try {
         const user = await fetchCurrentUser()
-        await setSession(user)
-        queryClient.setQueryData(authKeys.me, user)
+        if (user) {
+          await setSession(user)
+          queryClient.setQueryData(authKeys.me, user)
+        }
       } catch {
         // 401/403 clears auth storage in fetchCurrentUser and triggers unauthorized callback
       }

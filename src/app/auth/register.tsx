@@ -7,7 +7,7 @@ import {
   useRegisterInvited,
   useValidateInvitation,
 } from '@/api/authApi'
-import { USE_MOCK_DB, extract_message } from '@/api/client'
+import { extract_message } from '@/api/client'
 import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -75,23 +75,8 @@ export default function RegisterInvitedScreen() {
                 enquiry to a student account.
               </Text>
               <View style={styles.actionStack}>
-                {USE_MOCK_DB ? (
-                  <Button
-                    variant="outline"
-                    fullWidth
-                    accessibilityLabel="Preview sample student invitation for Daniel Boateng"
-                    onPress={() =>
-                      router.replace({
-                        pathname: '/auth/register',
-                        params: { token: 'fsh-inv-daniel-2026' },
-                      })
-                    }
-                  >
-                    Preview Demo Invitation (Daniel Boateng)
-                  </Button>
-                ) : null}
                 <Button
-                  variant={USE_MOCK_DB ? 'ghost' : 'outline'}
+                  variant="outline"
                   size="sm"
                   fullWidth
                   style={styles.touchBtn}
@@ -150,23 +135,6 @@ export default function RegisterInvitedScreen() {
                 >
                   Return to Sign In
                 </Button>
-                {USE_MOCK_DB ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    fullWidth
-                    style={styles.touchBtn}
-                    accessibilityLabel="Preview sample valid invitation"
-                    onPress={() =>
-                      router.replace({
-                        pathname: '/auth/register',
-                        params: { token: 'fsh-inv-daniel-2026' },
-                      })
-                    }
-                  >
-                    Preview Sample Invitation
-                  </Button>
-                ) : null}
               </View>
             </View>
           ) : (

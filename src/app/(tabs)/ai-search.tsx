@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocalSearchParams } from 'expo-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -30,15 +31,6 @@ const searchSchema = z.object({
 
 type SearchValues = z.infer<typeof searchSchema>
 
-const FALLBACK_COUNTRIES = [
-  'United Kingdom',
-  'United States',
-  'Canada',
-  'Germany',
-  'China',
-  'Russia',
-]
-
 const STARTER_PROMPTS: { label: string; query: string; country: string }[] = [
   {
     label: 'UK / Canada Data Science',
@@ -63,6 +55,7 @@ const STARTER_PROMPTS: { label: string; query: string; country: string }[] = [
 ]
 
 export default function AiSearchScreen() {
+  const params = useLocalSearchParams<{ q?: string; country?: string }>()
   const openEnquiryModal = useUiStore((s) => s.openEnquiryModal)
   const [result, setResult] = useState<AiDeepSearchResult | null>(null)
   const [sessionId, setSessionId] = useState<string | undefined>(undefined)
@@ -71,22 +64,32 @@ export default function AiSearchScreen() {
   const countriesQuery = usePublicCountries()
 
   const countryFilterOptions = useMemo(() => {
-    const list = countriesQuery.data?.countries?.length
-      ? countriesQuery.data.countries
-      : FALLBACK_COUNTRIES
+    const list = countriesQuery.data?.countries ?? []
     return [
       { label: 'All Countries', value: 'ALL' },
       ...list.map((c) => ({ label: c, value: c })),
     ]
   }, [countriesQuery.data])
 
+  const initialQuery = typeof params.q === 'string' ? params.q : ''
+  const initialCountry = typeof params.country === 'string' && params.country ? params.country : 'ALL'
+
   const form = useForm<SearchValues>({
     resolver: zodResolver(searchSchema),
     defaultValues: {
-      query: 'MSc Data Science universities in UK or Canada with WAEC/IELTS info',
-      country: 'ALL',
+      query: initialQuery,
+      country: initialCountry,
     },
   })
+
+  useEffect(() => {
+    if (typeof params.q === 'string' && params.q.trim()) {
+      form.setValue('query', params.q.trim(), { shouldValidate: true })
+    }
+    if (typeof params.country === 'string' && params.country.trim()) {
+      form.setValue('country', params.country.trim(), { shouldValidate: true })
+    }
+  }, [params.q, params.country, form])
 
   const onSearch = async (values: SearchValues) => {
     setSearchError(null)

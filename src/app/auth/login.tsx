@@ -6,9 +6,7 @@ import { useRouter } from 'expo-router'
 import { AlertCircle } from 'lucide-react-native'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { getDashboardRouteForRole, useLogin } from '@/api/authApi'
-import { USE_MOCK_DB, extract_message } from '@/api/client'
-import { mockUsers } from '@/api/mockDb'
-import { DemoAccountsCard } from '@/app/(tabs)/_components/PortalCards'
+import { extract_message } from '@/api/client'
 import { FormInput } from '@/components/forms/FormInput'
 import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
 import { BrandLogo } from '@/components/shared/BrandLogo'
@@ -39,10 +37,6 @@ export default function LoginScreen() {
     defaultValues: { email: '', password: '' },
   })
 
-  const demoAccounts = mockUsers.filter(
-    (u, idx, arr) => arr.findIndex((x) => x.role === u.role) === idx,
-  )
-
   const handleLogin = async (values: LoginValues) => {
     setFormError(null)
     try {
@@ -55,17 +49,6 @@ export default function LoginScreen() {
     } catch (err) {
       setFormError(extract_message(err, 'Invalid email or password'))
     }
-  }
-
-  const quickLogin = async (email: string) => {
-    if (!USE_MOCK_DB) return
-    const user = mockUsers.find((u) => u.email === email)
-    if (!user) return
-    await setSession(user, {
-      accessToken: `mock-access-${user.id}`,
-      refreshToken: `mock-refresh-${user.id}`,
-    })
-    router.replace(getDashboardRouteForRole(user.role) as never)
   }
 
   return (
@@ -81,9 +64,7 @@ export default function LoginScreen() {
         <CardHeader>
           <CardTitle>Account Credentials</CardTitle>
           <CardDescription>
-            {USE_MOCK_DB
-              ? 'Sign in with your registered email, or test a role workspace below.'
-              : 'Sign in with your registered email and password.'}
+            Sign in with your registered email and password.
           </CardDescription>
         </CardHeader>
         <CardContent style={styles.form}>
@@ -125,14 +106,7 @@ export default function LoginScreen() {
               accessibilityRole="button"
               accessibilityLabel="Have an invitation link? Register student account"
               style={({ pressed }) => [styles.linkBtn, pressed && styles.pressed]}
-              onPress={() =>
-                USE_MOCK_DB
-                  ? router.push({
-                      pathname: '/auth/register',
-                      params: { token: 'fsh-inv-daniel-2026' },
-                    })
-                  : router.push('/auth/register')
-              }
+              onPress={() => router.push('/auth/register')}
             >
               <Text style={styles.mutedLink} maxFontSizeMultiplier={2}>
                 Have an invitation link?
@@ -160,18 +134,6 @@ export default function LoginScreen() {
           </Button>
         </CardContent>
       </Card>
-
-      {USE_MOCK_DB ? (
-        <View style={styles.demoSection}>
-          <Text style={styles.sectionLabel} maxFontSizeMultiplier={2}>
-            Quick Role Preview
-          </Text>
-          <DemoAccountsCard
-            accounts={demoAccounts}
-            onQuickLogin={(acc) => void quickLogin(acc.email)}
-          />
-        </View>
-      ) : null}
     </KeyboardAwareScreen>
   )
 }
@@ -223,16 +185,6 @@ const styles = StyleSheet.create({
     lineHeight: 18.5,
     fontWeight: '600',
     color: colors.destructive,
-  },
-  demoSection: {
-    gap: 10,
-    marginTop: 4,
-  },
-  sectionLabel: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: colors.mutedForeground,
-    paddingHorizontal: 2,
   },
   pressed: {
     opacity: 0.85,

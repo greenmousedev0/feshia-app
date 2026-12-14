@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'expo-router'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -19,31 +19,52 @@ export default function HomeScreen() {
   const { openChat, openEnquiryModal } = useUiStore()
   const router = useRouter()
   const [searchQuery, setSearchQuery] = useState('')
-  const trimmedQuery = searchQuery.trim()
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchQuery.trim())
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
 
   const universitiesQuery = useUniversities(
-    trimmedQuery ? { search: trimmedQuery } : { featured: true },
+    debouncedQuery ? { search: debouncedQuery } : { featured: true },
   )
   const destinationsQuery = useDestinations()
 
   const visibleDestinations = useMemo(() => {
     const items = destinationsQuery.data ?? []
-    if (!trimmedQuery) return items
-    const q = trimmedQuery.toLowerCase()
+    if (!debouncedQuery) return items
+    const q = debouncedQuery.toLowerCase()
     return items.filter(
       (dest) =>
         dest.country.toLowerCase().includes(q) ||
         dest.tagline.toLowerCase().includes(q),
     )
-  }, [destinationsQuery.data, trimmedQuery])
+  }, [destinationsQuery.data, debouncedQuery])
 
   const visibleUniversities = useMemo(() => {
     const items = universitiesQuery.data ?? []
-    if (trimmedQuery) return items
+    if (debouncedQuery) return items
     return items.filter((u) => u.isFeatured)
-  }, [universitiesQuery.data, trimmedQuery])
+  }, [universitiesQuery.data, debouncedQuery])
 
-  if (universitiesQuery.isLoading || destinationsQuery.isLoading) {
+  const openInnerSearch = (queryOverride?: string) => {
+    const q = (queryOverride ?? searchQuery).trim()
+    router.push(q ? { pathname: '/search', params: { q } } : '/search')
+  }
+
+  const openAiSearch = () => {
+    const q = searchQuery.trim()
+    router.push(q ? { pathname: '/(tabs)/ai-search', params: { q } } : '/(tabs)/ai-search')
+  }
+
+  if (
+    !destinationsQuery.data &&
+    !universitiesQuery.data &&
+    (universitiesQuery.isLoading || destinationsQuery.isLoading)
+  ) {
     return (
       <SafeAreaView style={styles.safe}>
         <LoadingState label="Loading FESHIA..." />
@@ -51,7 +72,11 @@ export default function HomeScreen() {
     )
   }
 
-  if (universitiesQuery.isError || destinationsQuery.isError) {
+  if (
+    (universitiesQuery.isError || destinationsQuery.isError) &&
+    !destinationsQuery.data &&
+    !universitiesQuery.data
+  ) {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={styles.errorWrap}>
@@ -76,6 +101,10 @@ export default function HomeScreen() {
     )
   }
 
+  const isSearching =
+    Boolean(searchQuery.trim()) &&
+    (searchQuery.trim() !== debouncedQuery || universitiesQuery.isFetching)
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView
@@ -85,10 +114,8 @@ export default function HomeScreen() {
         <HomeHero
           searchQuery={searchQuery}
           onChangeSearch={setSearchQuery}
-          onSubmitSearch={() => {
-            if (!trimmedQuery) router.push('/(tabs)/universities')
-          }}
-          onOpenAiSearch={() => router.push('/(tabs)/ai-search')}
+          onSubmitSearch={() => openInnerSearch()}
+          onOpenAiSearch={openAiSearch}
           onOpenChat={openChat}
         />
 
@@ -101,10 +128,15 @@ export default function HomeScreen() {
 
         <FeaturedUniversitiesSection
           universities={visibleUniversities}
-          isFiltering={Boolean(trimmedQuery)}
-          searchQuery={searchQuery}
-          onClearSearch={() => setSearchQuery('')}
-          onOpenAiSearch={() => router.push('/(tabs)/ai-search')}
+          isFiltering={Boolean(debouncedQuery)}
+          isSearching={isSearching}
+          searchQuery={debouncedQuery}
+          onClearSearch={() => {
+            setSearchQuery('')
+            setDebouncedQuery('')
+          }}
+          onViewAllResults={() => openInnerSearch(debouncedQuery)}
+          onOpenAiSearch={openAiSearch}
           onKnowMore={(uni) =>
             openEnquiryModal({
               source: 'UNIVERSITY_KNOW_MORE',

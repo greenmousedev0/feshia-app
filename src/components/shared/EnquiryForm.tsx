@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { StyleSheet, View } from 'react-native'
 import { usePublicCountries } from '@/api/publicApi'
+import { useAuth } from '@/store/authStore'
 import type { EnquiryContextPrefill } from '@/store/uiStore'
 import { FormInput } from '@/components/forms/FormInput'
 import { FormSelect } from '@/components/forms/FormSelect'
@@ -29,21 +30,29 @@ const enquirySchema = z.object({
 
 export type EnquiryFormValues = z.infer<typeof enquirySchema>
 
-const FALLBACK_COUNTRY_OPTIONS = [
-  { label: 'United Kingdom', value: 'United Kingdom' },
-  { label: 'United States', value: 'United States' },
-  { label: 'Canada', value: 'Canada' },
-  { label: 'Germany', value: 'Germany' },
-  { label: 'China', value: 'China' },
-  { label: 'Russia', value: 'Russia' },
-]
-
 const LEVEL_OPTIONS = [
   { label: 'Foundation', value: 'Foundation' },
   { label: 'Undergraduate', value: 'Undergraduate' },
   { label: 'Postgraduate', value: 'Postgraduate' },
   { label: 'PhD / Research', value: 'PhD' },
 ]
+
+function splitPhoneForForm(rawPhone?: string | null): {
+  countryCode: string
+  phone: string
+} {
+  const trimmed = (rawPhone ?? '').trim()
+  if (!trimmed) return { countryCode: '+234', phone: '' }
+  const knownCodes = ['+234', '+44', '+1', '+49', '+86', '+7', '+61']
+  const matched = knownCodes.find((code) => trimmed.startsWith(code))
+  if (matched) {
+    return {
+      countryCode: matched,
+      phone: trimmed.slice(matched.length).trim(),
+    }
+  }
+  return { countryCode: '+234', phone: trimmed }
+}
 
 export function EnquiryForm({
   prefill,
@@ -56,13 +65,11 @@ export function EnquiryForm({
   onSubmit: (values: EnquiryFormValues) => void | Promise<void>
   onCancel: () => void
 }) {
+  const { user } = useAuth()
   const countriesQuery = usePublicCountries()
   const countryOptions = useMemo(() => {
     const apiCountries = countriesQuery.data?.countries ?? []
-    const baseList =
-      apiCountries.length > 0
-        ? apiCountries.map((c) => ({ label: c, value: c }))
-        : FALLBACK_COUNTRY_OPTIONS
+    const baseList = apiCountries.map((c) => ({ label: c, value: c }))
     const prefillCountry = prefill.destinationCountry?.trim()
     if (
       prefillCountry &&
@@ -73,14 +80,20 @@ export function EnquiryForm({
     return baseList
   }, [countriesQuery.data, prefill.destinationCountry])
 
+  const initialPhone = splitPhoneForForm(user?.phone)
+  const defaultCountry =
+    prefill.destinationCountry?.trim() ||
+    countriesQuery.data?.featuredCountries[0] ||
+    ''
+
   const form = useForm<EnquiryFormValues>({
     resolver: zodResolver(enquirySchema),
     defaultValues: {
-      fullName: '',
-      email: '',
-      countryCode: '+234',
-      phone: '',
-      destinationCountry: prefill.destinationCountry || 'United Kingdom',
+      fullName: user?.name || '',
+      email: user?.email || '',
+      countryCode: initialPhone.countryCode,
+      phone: initialPhone.phone,
+      destinationCountry: defaultCountry,
       universityName: prefill.universityName || '',
       programmeInterest: prefill.programmeInterest || '',
       studyLevel: 'Postgraduate',
@@ -91,12 +104,16 @@ export function EnquiryForm({
   })
 
   useEffect(() => {
+    const nextPhone = splitPhoneForForm(user?.phone)
     form.reset({
-      fullName: '',
-      email: '',
-      countryCode: '+234',
-      phone: '',
-      destinationCountry: prefill.destinationCountry || 'United Kingdom',
+      fullName: user?.name || '',
+      email: user?.email || '',
+      countryCode: nextPhone.countryCode,
+      phone: nextPhone.phone,
+      destinationCountry:
+        prefill.destinationCountry?.trim() ||
+        countriesQuery.data?.featuredCountries[0] ||
+        '',
       universityName: prefill.universityName || '',
       programmeInterest: prefill.programmeInterest || '',
       studyLevel: 'Postgraduate',
@@ -104,7 +121,7 @@ export function EnquiryForm({
       message: '',
       consentGiven: false,
     })
-  }, [prefill, form])
+  }, [prefill, form, user, countriesQuery.data?.featuredCountries])
 
   return (
     <View style={styles.form}>

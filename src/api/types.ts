@@ -139,8 +139,6 @@ export type LeadStatus =
   | 'Interested'
   | 'Qualified'
   | 'Transferred'
-  // Legacy alias kept for existing mockDb / CRM screens until migrated
-  | 'Transferred to Application Admin'
   | 'Not Interested'
   | 'Closed'
 

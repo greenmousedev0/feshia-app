@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { ApiError, USE_MOCK_DB, apiClient, delay } from './client'
+import { ApiError, apiClient } from './client'
 import type { ActivityAttachment } from './types'
 
 export type UploadFolder =
@@ -158,26 +158,6 @@ export async function requestUploadSignature(
   input: UploadSignatureRequest = {},
   signal?: AbortSignal,
 ): Promise<UploadSignatureResponse> {
-  if (USE_MOCK_DB) {
-    await delay(100)
-    const folder = input.folder ?? 'general'
-    const resourceType = input.resourceType ?? 'auto'
-    return {
-      uploadUrl: `https://api.cloudinary.com/v1_1/feshia-mock/${resourceType}/upload`,
-      cloudName: 'feshia-mock',
-      apiKey: 'mock-api-key',
-      timestamp: Math.floor(Date.now() / 1000),
-      signature: 'mock-signature',
-      folder,
-      resourceType,
-      params: {
-        folder,
-        timestamp: Math.floor(Date.now() / 1000),
-        signature: 'mock-signature',
-      },
-    }
-  }
-
   const signature = await apiClient.post<UploadSignatureResponse>(
     '/uploads/signature',
     input as Record<string, unknown>,
@@ -358,29 +338,6 @@ export async function uploadMediaFile(
 ): Promise<UploadedMediaResult> {
   if (options.signal?.aborted) {
     throw new ApiError('Upload cancelled.', undefined, undefined, true)
-  }
-
-  if (USE_MOCK_DB) {
-    options.onProgress?.(25)
-    await delay(140)
-    if (options.signal?.aborted) {
-      throw new ApiError('Upload cancelled.', undefined, undefined, true)
-    }
-    options.onProgress?.(75)
-    await delay(140)
-    options.onProgress?.(100)
-    const fileName = getUploadFileName(file)
-    const folder = options.folder ?? 'general'
-    const resourceType = options.resourceType ?? 'auto'
-    const mockUrl = `https://res.cloudinary.com/feshia-mock/${resourceType}/upload/${folder}/${encodeURIComponent(fileName)}`
-    return {
-      secure_url: mockUrl,
-      url: mockUrl,
-      public_id: `${folder}/${Date.now()}-${fileName}`,
-      resource_type: resourceType,
-      bytes: getUploadFileSize(file) ?? 1024,
-      original_filename: fileName,
-    }
   }
 
   const signature = await requestUploadSignature(

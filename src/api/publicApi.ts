@@ -1,12 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  apiClient,
-  delay,
-  extractPaginationMeta,
-  unwrapEnvelope,
-  USE_MOCK_DB,
-} from './client'
-import { db } from './mockDb'
+import { apiClient, extractPaginationMeta, unwrapEnvelope } from './client'
 import type {
   AdmissionRequirement,
   BlogPost,
@@ -21,7 +14,6 @@ import type {
   University,
   UniversitySource,
 } from './types'
-import { generateReferenceNumber } from '@/lib/utils'
 
 export const DEFAULT_AI_DISCLAIMER =
   'FESHIA AI responses are generated from approved educational sources for informational research only and do not guarantee university admission or visa approval.'
@@ -509,12 +501,6 @@ export function useDestinations() {
   return useQuery({
     queryKey: publicKeys.destinations,
     queryFn: async () => {
-      if (USE_MOCK_DB) {
-        await delay()
-        return db.destinations
-          .filter((d) => d.isPublished)
-          .map(normalizeDestination)
-      }
       const raw = await apiClient.get<unknown[]>('/public/destinations')
       return (Array.isArray(raw) ? raw : []).map(normalizeDestination)
     },
@@ -526,18 +512,6 @@ export function useDestination(slug: string) {
     queryKey: publicKeys.destination(slug),
     enabled: Boolean(slug),
     queryFn: async () => {
-      if (USE_MOCK_DB) {
-        await delay()
-        const dest = db.destinations.find((d) => d.slug === slug && d.isPublished)
-        if (!dest) throw new Error('Study destination not found')
-        const universities = db.universities
-          .filter((u) =>
-            u.country.toLowerCase().includes(dest.country.split(' (')[0].toLowerCase()),
-          )
-          .map(normalizeUniversity)
-        return { destination: normalizeDestination(dest), universities }
-      }
-
       const raw = await apiClient.get<unknown>(`/public/destinations/${encodeURIComponent(slug)}`)
       const record = asRecord(raw)
       const destRaw = 'destination' in record && record.destination ? record.destination : raw
@@ -571,23 +545,6 @@ export function usePublicCountries() {
   return useQuery({
     queryKey: publicKeys.countries,
     queryFn: async (): Promise<PublicCountriesResult> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        const featured = db.destinations
-          .filter((d) => d.isPublished)
-          .map((d) => d.country.split(' (')[0].trim())
-        const counts = new Map<string, number>()
-        for (const uni of db.universities) {
-          counts.set(uni.country, (counts.get(uni.country) ?? 0) + 1)
-        }
-        return normalizeCountriesResponse({
-          countries: featured,
-          allDirectoryCountries: Array.from(counts.entries()).map(([country, count]) => ({
-            country,
-            count,
-          })),
-        })
-      }
       const raw = await apiClient.get<unknown>('/public/countries')
       return normalizeCountriesResponse(raw)
     },
@@ -602,39 +559,6 @@ async function fetchUniversitiesPage(
   const trimmedSearch = filters?.search?.trim()
   const country =
     filters?.country && filters.country !== 'ALL' ? filters.country.trim() : undefined
-
-  if (USE_MOCK_DB) {
-    await delay()
-    let items = db.universities.map(normalizeUniversity)
-    if (filters?.featured) {
-      items = items.filter((u) => u.isFeatured)
-    }
-    if (country) {
-      items = items.filter((u) =>
-        u.country.toLowerCase().includes(country.toLowerCase()),
-      )
-    }
-    if (trimmedSearch) {
-      const q = trimmedSearch.toLowerCase()
-      items = items.filter(
-        (u) =>
-          u.name.toLowerCase().includes(q) ||
-          u.country.toLowerCase().includes(q) ||
-          u.programmes.some((p) => p.courseName.toLowerCase().includes(q)),
-      )
-    }
-    const start = (page - 1) * limit
-    const paged = items.slice(start, start + limit)
-    return {
-      items: paged,
-      meta: {
-        total: items.length,
-        page,
-        limit,
-        totalPages: Math.max(1, Math.ceil(items.length / limit)),
-      },
-    }
-  }
 
   const rawPayload = await apiClient.getRaw<unknown>('/public/universities', {
     params: {
@@ -673,12 +597,6 @@ export function useUniversity(id: string) {
     queryKey: publicKeys.university(id),
     enabled: Boolean(id),
     queryFn: async () => {
-      if (USE_MOCK_DB) {
-        await delay()
-        const uni = db.universities.find((u) => u.id === id)
-        if (!uni) throw new Error('University not found')
-        return normalizeUniversity(uni)
-      }
       const raw = await apiClient.get<unknown>(`/public/universities/${encodeURIComponent(id)}`)
       return normalizeUniversity(raw)
     },
@@ -695,36 +613,6 @@ async function fetchBlogsPage(
     filters?.category && filters.category !== 'ALL'
       ? filters.category.trim()
       : undefined
-
-  if (USE_MOCK_DB) {
-    await delay()
-    let items = db.blogs
-      .filter((b) => b.status === 'APPROVED')
-      .map(normalizeBlogPost)
-    if (category) {
-      items = items.filter((b) => b.category.toLowerCase() === category.toLowerCase())
-    }
-    if (search) {
-      const q = search.toLowerCase()
-      items = items.filter(
-        (b) =>
-          b.title.toLowerCase().includes(q) ||
-          b.excerpt.toLowerCase().includes(q) ||
-          b.category.toLowerCase().includes(q),
-      )
-    }
-    const start = (page - 1) * limit
-    const paged = items.slice(start, start + limit)
-    return {
-      items: paged,
-      meta: {
-        total: items.length,
-        page,
-        limit,
-        totalPages: Math.max(1, Math.ceil(items.length / limit)),
-      },
-    }
-  }
 
   const rawPayload = await apiClient.getRaw<unknown>('/public/blogs', {
     params: {
@@ -762,12 +650,6 @@ export function usePublicBlog(slug: string) {
     queryKey: publicKeys.blog(slug),
     enabled: Boolean(slug),
     queryFn: async () => {
-      if (USE_MOCK_DB) {
-        await delay()
-        const post = db.blogs.find((b) => b.slug === slug && b.status === 'APPROVED')
-        if (!post) throw new Error('Article not found')
-        return normalizeBlogPost(post)
-      }
       const raw = await apiClient.get<unknown>(`/public/blogs/${encodeURIComponent(slug)}`)
       return normalizeBlogPost(raw)
     },
@@ -781,30 +663,6 @@ async function fetchEventsPage(
   const page = filters?.page ?? 1
   const limit = filters?.limit ?? 12
   const search = filters?.search?.trim()
-
-  if (USE_MOCK_DB) {
-    await delay()
-    let items = db.events.filter((e) => e.isPublished).map(normalizeEventItem)
-    if (search) {
-      const q = search.toLowerCase()
-      items = items.filter(
-        (e) =>
-          e.title.toLowerCase().includes(q) ||
-          e.description.toLowerCase().includes(q),
-      )
-    }
-    const start = (page - 1) * limit
-    const paged = items.slice(start, start + limit)
-    return {
-      items: paged,
-      meta: {
-        total: items.length,
-        page,
-        limit,
-        totalPages: Math.max(1, Math.ceil(items.length / limit)),
-      },
-    }
-  }
 
   const rawPayload = await apiClient.getRaw<unknown>('/public/events', {
     params: {
@@ -842,12 +700,6 @@ export function usePublicEvent(id: string) {
     queryKey: publicKeys.event(id),
     enabled: Boolean(id),
     queryFn: async () => {
-      if (USE_MOCK_DB) {
-        await delay()
-        const evt = db.events.find((e) => e.id === id && e.isPublished)
-        if (!evt) throw new Error('Event not found')
-        return normalizeEventItem(evt)
-      }
       const raw = await apiClient.get<unknown>(`/public/events/${encodeURIComponent(id)}`)
       return normalizeEventItem(raw)
     },
@@ -858,13 +710,6 @@ export function usePublicFaqs() {
   return useQuery({
     queryKey: publicKeys.faqs,
     queryFn: async () => {
-      if (USE_MOCK_DB) {
-        await delay()
-        return db.faqs
-          .filter((f) => f.isPublished)
-          .map((f, idx) => normalizeFaqItem(f, idx))
-          .sort((a, b) => a.sortOrder - b.sortOrder)
-      }
       const raw = await apiClient.get<unknown[]>('/public/faqs')
       return (Array.isArray(raw) ? raw : [])
         .map((f, idx) => normalizeFaqItem(f, idx))
@@ -877,12 +722,6 @@ export function useCmsSections(keys?: string[]) {
   return useQuery({
     queryKey: publicKeys.cmsSections(keys),
     queryFn: async () => {
-      if (USE_MOCK_DB) {
-        await delay(100)
-        const all = db.cmsSections.map((s) => normalizeCmsSection(s))
-        if (!keys || keys.length === 0) return all
-        return all.filter((s) => keys.includes(s.sectionKey))
-      }
       const apiKeys = keys?.map(toApiCmsKey).join(',')
       const raw = await apiClient.get<unknown>('/public/cms', {
         params: apiKeys ? { keys: apiKeys } : undefined,
@@ -897,11 +736,6 @@ export function useCmsSection(sectionKey: string) {
     queryKey: publicKeys.cms(sectionKey),
     enabled: Boolean(sectionKey),
     queryFn: async () => {
-      if (USE_MOCK_DB) {
-        await delay(100)
-        const found = db.cmsSections.find((s) => s.sectionKey === sectionKey)
-        return found ? normalizeCmsSection(found, sectionKey) : null
-      }
       const apiKey = toApiCmsKey(sectionKey)
       const raw = await apiClient.get<unknown>(`/public/cms/${encodeURIComponent(apiKey)}`)
       if (!raw) return null
@@ -955,43 +789,6 @@ export function useSubmitEnquiry() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (payload: CreateEnquiryPayload): Promise<CreateEnquiryResult> => {
-      if (USE_MOCK_DB) {
-        await delay(260)
-        const duplicate = db.enquiries.find(
-          (e) =>
-            e.email.toLowerCase() === payload.email.toLowerCase() &&
-            e.universityId === (payload.universityId ?? null) &&
-            e.leadStatus !== 'Closed',
-        )
-        const referenceNumber = generateReferenceNumber()
-        const id = `enq-${Date.now()}`
-        db.enquiries.unshift({
-          id,
-          referenceNumber,
-          studentUserId: null,
-          fullName: payload.fullName.trim(),
-          email: payload.email.trim(),
-          phone: payload.phone.trim(),
-          countryCode: payload.countryCode.trim(),
-          destinationCountry: payload.destinationCountry.trim(),
-          universityId: payload.universityId ?? null,
-          universityName: payload.universityName ?? null,
-          programmeInterest: payload.programmeInterest.trim(),
-          studyLevel: payload.studyLevel.trim(),
-          intake: payload.intake ?? null,
-          message: payload.message.trim(),
-          source: payload.source,
-          leadStatus: 'New Lead',
-          studentFacingStatus: 'Received — Pending Advisor Review',
-          registrationStatus: 'Not Invited',
-          assignedRepId: null,
-          assignedRepName: null,
-          consentGiven: payload.consentGiven,
-          createdAt: new Date().toISOString(),
-        })
-        return { id, referenceNumber, duplicateDetected: Boolean(duplicate) }
-      }
-
       const body: Record<string, unknown> = {
         fullName: payload.fullName.trim(),
         email: payload.email.trim(),
@@ -1026,6 +823,7 @@ export function useSubmitEnquiry() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['crm'] })
+      queryClient.invalidateQueries({ queryKey: ['student'] })
     },
   })
 }
@@ -1137,47 +935,6 @@ export function useAiDeepSearch() {
     }): Promise<AiDeepSearchResult> => {
       const trimmedQuery = query.trim()
 
-      if (USE_MOCK_DB) {
-        await delay(450)
-        const q = trimmedQuery.toLowerCase()
-        const matched = db.universities.filter((u) => {
-          const matchesCountry =
-            !country ||
-            country === 'ALL' ||
-            u.country.toLowerCase().includes(country.toLowerCase())
-          const matchesText =
-            u.name.toLowerCase().includes(q) ||
-            u.country.toLowerCase().includes(q) ||
-            (u.overview ?? '').toLowerCase().includes(q) ||
-            u.programmes.some((p) => p.courseName.toLowerCase().includes(q))
-          return (
-            matchesCountry &&
-            (matchesText ||
-              q
-                .split(' ')
-                .some((w) => w.length > 3 && u.country.toLowerCase().includes(w)))
-          )
-        })
-
-        const results = (matched.length > 0 ? matched : db.universities.slice(0, 3)).map(
-          normalizeUniversity,
-        )
-
-        return {
-          sessionId: sessionId ?? `mock-search-${Date.now()}`,
-          summary: `Based on cached institutional records and approved educational sources for "${trimmedQuery}", ${results.length} matching institutions were found. Key admission requirements typically include verified academic transcripts, English proficiency (IELTS/TOEFL or eligible WAEC waivers), and early financial/visa planning. Where exact tuition or deadlines are missing from public APIs, FESHIA marks them unavailable and recommends confirming with a consultant.`,
-          disclaimer: db.settings.aiDisclaimerText || DEFAULT_AI_DISCLAIMER,
-          universities: results,
-          destinations: [],
-          programmes: [],
-          sources: results.map((u) => ({
-            title: `${u.name} — Official Portal & ${u.sources[0]?.provider ?? 'Directory'}`,
-            url: u.website ?? u.sources[0]?.sourceUrl ?? 'https://feshia.com',
-            retrievedAt: u.sources[0]?.lastSyncedAt ?? new Date().toISOString(),
-          })),
-        }
-      }
-
       const body: Record<string, unknown> = {
         query: trimmedQuery,
       }
@@ -1203,29 +960,6 @@ export interface AiChatResult {
   reply: string
   sessionId?: string
   sources?: AiChatSource[]
-}
-
-function buildMockAssistantReply(prompt: string): AiChatResult {
-  const q = prompt.toLowerCase()
-  if (q.includes('germany')) {
-    return {
-      reply:
-        'Public universities in Germany (e.g. TU Munich, RWTH Aachen) generally charge €0–€300 semester contributions. You will need APS/uni-assist verification and a Blocked Account (€11,904/year) for your visa.',
-      sources: [{ label: 'Germany Destination Guide', url: 'https://www.daad.de' }],
-    }
-  }
-  if (q.includes('canada')) {
-    return {
-      reply:
-        'Canadian study permits require a Letter of Acceptance (LOA) from a DLI, a Provincial Attestation Letter (PAL), and proof of living funds (CAD 20,635+ plus tuition).',
-      sources: [{ label: 'IRCC Study Permit Overview', url: 'https://www.canada.ca' }],
-    }
-  }
-  return {
-    reply:
-      'Many UK partner institutions (such as Coventry University and University of Portsmouth) accept WAEC/NECO English C6+ for eligible applicants. Speak with a FESHIA consultant to confirm current entry criteria for your target intake.',
-    sources: [{ label: 'FESHIA Cached University Directory', url: 'https://feshia.com' }],
-  }
 }
 
 export function normalizeAiChatResponse(rawInput: unknown): AiChatResult {
@@ -1257,15 +991,6 @@ export function useAiChat() {
       sessionId?: string
     }): Promise<AiChatResult> => {
       const trimmedMessage = message.trim()
-
-      if (USE_MOCK_DB) {
-        await delay(250)
-        const mock = buildMockAssistantReply(trimmedMessage)
-        return {
-          ...mock,
-          sessionId: sessionId ?? `mock-chat-${Date.now()}`,
-        }
-      }
 
       const body: Record<string, unknown> = {
         message: trimmedMessage,

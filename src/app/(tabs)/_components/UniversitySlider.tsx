@@ -21,19 +21,11 @@ import { colors, radii } from '@/theme/tokens'
 const MIN_TAP = Platform.OS === 'android' ? 48 : 44
 const SLIDE_GAP = 12
 
-const UNIVERSITY_IMAGE_MAP: Record<string, string> = {
-  'uni-ucl':
-    'https://images.unsplash.com/photo-1529655683826-aba9b3e77383?auto=format&fit=crop&w=1200&q=80',
-  'uni-coventry':
-    'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1200&q=80',
-}
-
 function resolveUniversityImage(
   uni: University,
   destinations: StudyDestination[],
 ): string | undefined {
   if (uni.logoUrl) return uni.logoUrl
-  if (UNIVERSITY_IMAGE_MAP[uni.id]) return UNIVERSITY_IMAGE_MAP[uni.id]
   const normalizedCountry = uni.country.toLowerCase()
   const matched = destinations.find((d) => {
     const shortCountry = d.country.split(' (')[0].toLowerCase()
@@ -78,7 +70,6 @@ export function UniversityImageSlider({
   }, [])
 
   useEffect(() => {
-    setActiveIndex(0)
     scrollRef.current?.scrollTo({ x: 0, animated: false })
   }, [slides.length])
 
@@ -95,6 +86,8 @@ export function UniversityImageSlider({
   }, [slides.length, isDragging, reduceMotion, snapStep])
 
   if (slides.length === 0) return null
+
+  const clampedActiveIndex = Math.min(activeIndex, slides.length - 1)
 
   const handleScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const offsetX = e.nativeEvent.contentOffset.x
@@ -183,7 +176,7 @@ export function UniversityImageSlider({
       {slides.length > 1 ? (
         <View style={styles.dotsRow} accessibilityRole="tablist" accessibilityLabel="University slides">
           {slides.map((uni, idx) => {
-            const active = idx === activeIndex
+            const active = idx === clampedActiveIndex
             return (
               <Pressable
                 key={uni.id}

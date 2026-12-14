@@ -1,7 +1,7 @@
 import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import { ArrowRight, MapPin, MessageSquare } from 'lucide-react-native'
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import type { StudyDestination, University } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -20,7 +20,7 @@ export function StudyDestinationsRail({ destinations }: { destinations: StudyDes
     <View style={styles.section}>
       <SectionHeader
         title="Study Destinations"
-        actionLabel="All 6"
+        actionLabel="All"
         accessibilityLabel="View all study destinations"
         onViewAll={() => router.push('/destinations')}
       />
@@ -59,15 +59,19 @@ export function StudyDestinationsRail({ destinations }: { destinations: StudyDes
 export function FeaturedUniversitiesSection({
   universities,
   isFiltering,
+  isSearching = false,
   searchQuery,
   onClearSearch,
+  onViewAllResults,
   onOpenAiSearch,
   onKnowMore,
 }: {
   universities: University[]
   isFiltering: boolean
+  isSearching?: boolean
   searchQuery: string
   onClearSearch: () => void
+  onViewAllResults?: () => void
   onOpenAiSearch: () => void
   onKnowMore: (uni: University) => void
 }) {
@@ -77,18 +81,33 @@ export function FeaturedUniversitiesSection({
     <View style={styles.section}>
       <SectionHeader
         title={isFiltering ? `Matching Universities (${universities.length})` : 'Featured Universities'}
-        actionLabel="Directory"
-        accessibilityLabel="Browse full university directory"
-        onViewAll={() => router.push('/(tabs)/universities')}
+        actionLabel={isFiltering && onViewAllResults ? 'All results' : 'Directory'}
+        accessibilityLabel={
+          isFiltering && onViewAllResults
+            ? 'View all search results'
+            : 'Browse full university directory'
+        }
+        onViewAll={
+          isFiltering && onViewAllResults
+            ? onViewAllResults
+            : () => router.push('/(tabs)/universities')
+        }
       />
 
-      {universities.length === 0 ? (
+      {isSearching ? (
+        <View style={styles.searchingRow}>
+          <ActivityIndicator size="small" color={colors.accent} />
+          <Text style={styles.searchingText}>Searching universities...</Text>
+        </View>
+      ) : null}
+
+      {universities.length === 0 && !isSearching ? (
         <EmptyState
           title={isFiltering ? `No matches for "${searchQuery.trim()}"` : 'No featured universities yet'}
           description={
             isFiltering
               ? 'Try another university, country, or course keyword, or ask AI Deep Search.'
-              : 'Browse the full directory to explore all cached institutions.'
+              : 'Browse the full directory to explore all institutions.'
           }
           action={
             <View style={styles.emptyActions}>
@@ -320,6 +339,17 @@ const styles = StyleSheet.create({
   },
   emptyActions: {
     gap: 8,
+  },
+  searchingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 6,
+  },
+  searchingText: {
+    fontSize: 13,
+    color: colors.mutedForeground,
+    fontWeight: '500',
   },
   advisorCard: {
     backgroundColor: colors.secondary,

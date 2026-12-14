@@ -1,12 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   apiClient,
-  delay,
   extractPaginationMeta,
   unwrapEnvelope,
-  USE_MOCK_DB,
 } from './client'
-import { db } from './mockDb'
 import type {
   ActivityAttachment,
   ActivityType,
@@ -515,10 +512,6 @@ function normalizeStats(rawInput: unknown): CrmStats {
   return { total, newLeads, contacted, qualified, transferred, registered }
 }
 
-// ---------------------------------------------------------------------------
-// Mock Availability Store (for USE_MOCK_DB)
-// ---------------------------------------------------------------------------
-
 const DAY_NAMES = [
   'Sunday',
   'Monday',
@@ -528,44 +521,6 @@ const DAY_NAMES = [
   'Friday',
   'Saturday',
 ]
-
-let mockAvailabilityState: AppointmentAvailability = {
-  weeklySchedule: [
-    { dayOfWeek: 0, dayName: 'Sunday', isActive: false, timeSlots: [] },
-    {
-      dayOfWeek: 1,
-      dayName: 'Monday',
-      isActive: true,
-      timeSlots: ['09:00', '10:00', '11:00', '14:00', '15:00'],
-    },
-    {
-      dayOfWeek: 2,
-      dayName: 'Tuesday',
-      isActive: true,
-      timeSlots: ['09:00', '10:00', '11:00', '14:00', '15:00'],
-    },
-    {
-      dayOfWeek: 3,
-      dayName: 'Wednesday',
-      isActive: true,
-      timeSlots: ['09:00', '10:00', '11:00', '14:00', '15:00'],
-    },
-    {
-      dayOfWeek: 4,
-      dayName: 'Thursday',
-      isActive: true,
-      timeSlots: ['09:00', '10:00', '11:00', '14:00', '15:00'],
-    },
-    {
-      dayOfWeek: 5,
-      dayName: 'Friday',
-      isActive: true,
-      timeSlots: ['09:00', '10:00', '11:00', '14:00'],
-    },
-    { dayOfWeek: 6, dayName: 'Saturday', isActive: false, timeSlots: [] },
-  ],
-  dateOverrides: [],
-}
 
 function normalizeAvailability(rawInput: unknown): AppointmentAvailability {
   const raw = isRecord(rawInput) ? rawInput : {}
@@ -620,28 +575,6 @@ export function useCrmStats() {
   return useQuery({
     queryKey: crmKeys.stats,
     queryFn: async (): Promise<CrmStats> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        const total = db.enquiries.length
-        const newLeads = db.enquiries.filter(
-          (e) => toLeadStatusCode(e.leadStatus) === 'NEW',
-        ).length
-        const contacted = db.enquiries.filter((e) => {
-          const code = toLeadStatusCode(e.leadStatus)
-          return code === 'CONTACTED' || code === 'FOLLOW_UP'
-        }).length
-        const qualified = db.enquiries.filter(
-          (e) => toLeadStatusCode(e.leadStatus) === 'QUALIFIED',
-        ).length
-        const transferred = db.enquiries.filter((e) =>
-          isLeadTransferred(e.leadStatus),
-        ).length
-        const registered = db.enquiries.filter(
-          (e) => e.registrationStatus === 'Registered',
-        ).length
-        return { total, newLeads, contacted, qualified, transferred, registered }
-      }
-
       const data = await apiClient.get<unknown>('/crm/stats')
       return normalizeStats(data)
     },
@@ -667,46 +600,6 @@ export function useCrmLeads(filters?: CrmLeadsFilters) {
       limit,
     }),
     queryFn: async (): Promise<PaginatedResult<Enquiry>> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        let items = db.enquiries.map((e) => normalizeCrmLead(e))
-        if (statusCode) {
-          items = items.filter(
-            (e) => toLeadStatusCode(e.leadStatus) === statusCode,
-          )
-        }
-        if (mappedSource) {
-          items = items.filter((e) => {
-            const normalizedItemSource = mapLeadSourceFilter(e.source)
-            return (
-              e.source === mappedSource || normalizedItemSource === mappedSource
-            )
-          })
-        }
-        if (searchTrimmed) {
-          const q = searchTrimmed.toLowerCase()
-          items = items.filter(
-            (e) =>
-              e.fullName.toLowerCase().includes(q) ||
-              e.email.toLowerCase().includes(q) ||
-              e.phone.includes(q) ||
-              e.referenceNumber.toLowerCase().includes(q),
-          )
-        }
-        const total = items.length
-        const start = (page - 1) * limit
-        const paged = items.slice(start, start + limit)
-        return {
-          items: paged,
-          meta: {
-            total,
-            page,
-            limit,
-            totalPages: Math.max(1, Math.ceil(total / Math.max(1, limit))),
-          },
-        }
-      }
-
       const raw = await apiClient.getRaw<unknown>('/crm/leads', {
         params: {
           page,
@@ -734,34 +627,6 @@ export function useCrmLeadDetail(id: string) {
     queryKey: crmKeys.lead(id),
     enabled: Boolean(id),
     queryFn: async (): Promise<CrmLeadDetailData> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        const rawLead = db.enquiries.find((e) => e.id === id)
-        if (!rawLead) throw new Error('Lead not found')
-        const lead = normalizeCrmLead(rawLead)
-        const activities = sortByCreatedAtAsc(
-          db.activities
-            .filter((a) => a.enquiryId === id)
-            .map(normalizeCrmActivity),
-        )
-        const emails = db.emails
-          .filter((m) => m.enquiryId === id)
-          .map(normalizeEmailRecord)
-        const invitation = pickLatestByCreatedAt(
-          db.invitations
-            .filter((inv) => inv.enquiryId === id)
-            .map(normalizeInvitation)
-            .filter((x): x is RegistrationInvitation => x !== null),
-        )
-        const transfer = pickLatestByCreatedAt(
-          db.transfers
-            .filter((t) => t.enquiryId === id)
-            .map(normalizeTransfer)
-            .filter((x): x is ProspectTransfer => x !== null),
-        )
-        return { lead, activities, emails, invitation, transfer }
-      }
-
       const raw = await apiClient.get<unknown>(`/crm/leads/${encodeURIComponent(id)}`)
       const record = isRecord(raw) ? raw : {}
       const leadSource = isRecord(record.lead) ? record.lead : record
@@ -803,13 +668,6 @@ export function useApplicationAdmins() {
   return useQuery({
     queryKey: crmKeys.appAdmins,
     queryFn: async (): Promise<User[]> => {
-      if (USE_MOCK_DB) {
-        await delay(80)
-        return db.users.filter(
-          (u) => u.role === 'APPLICATION_ADMIN' && u.status === 'ACTIVE',
-        )
-      }
-
       const raw = await apiClient.get<unknown>('/crm/application-admins')
       const list = Array.isArray(raw) ? raw : []
       return list.map(normalizeUserRecord)
@@ -824,20 +682,7 @@ export function useApplicationAdmins() {
 export function useClaimLead(leadId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (mockActor?: { id: string; name: string }): Promise<Enquiry> => {
-      if (USE_MOCK_DB) {
-        await delay(160)
-        const lead = db.enquiries.find((e) => e.id === leadId)
-        if (!lead) throw new Error('Lead not found')
-        if (lead.assignedRepId && lead.assignedRepId !== mockActor?.id) {
-          throw new Error('This lead has already been claimed by another advisor.')
-        }
-        lead.assignedRepId = mockActor?.id ?? 'usr-rep-1'
-        lead.assignedRepName = mockActor?.name ?? 'Customer Rep'
-        lead.isClaimed = true
-        return normalizeCrmLead(lead)
-      }
-
+    mutationFn: async (_actor?: { id: string; name: string }): Promise<Enquiry> => {
       const raw = await apiClient.post<unknown>(
         `/crm/leads/${encodeURIComponent(leadId)}/claim`,
       )
@@ -855,47 +700,12 @@ export function useUpdateLeadStatus(leadId: string) {
   return useMutation({
     mutationFn: async ({
       leadStatus,
-      adminId,
-      adminName,
     }: {
       leadStatus: LeadStatus | string
       adminId?: string
       adminName?: string
     }): Promise<Enquiry> => {
       const statusCode = toLeadStatusCode(leadStatus)
-
-      if (USE_MOCK_DB) {
-        await delay(180)
-        const lead = db.enquiries.find((e) => e.id === leadId)
-        if (!lead) throw new Error('Lead not found')
-        if (isLeadTransferred(lead.leadStatus)) {
-          throw new Error('Transferred records are owned by Application Admin.')
-        }
-        const label = toLeadStatusLabel(statusCode)
-        lead.leadStatus = label
-        lead.studentFacingStatus =
-          statusCode === 'QUALIFIED'
-            ? 'Qualified for Application Support'
-            : statusCode === 'CONTACTED'
-              ? 'Advisor Contacted'
-              : statusCode === 'FOLLOW_UP'
-                ? 'Follow-up Active'
-                : label
-
-        db.activities.push({
-          id: `act-${Date.now()}`,
-          enquiryId: leadId,
-          adminId: adminId ?? null,
-          adminName: adminName ?? 'Advisor',
-          studentId: null,
-          type: 'STATUS_CHANGE',
-          notes: `Status updated to ${label}`,
-          isInternal: true,
-          followUpAt: null,
-          createdAt: new Date().toISOString(),
-        })
-        return normalizeCrmLead(lead)
-      }
 
       const raw = await apiClient.patch<unknown>(
         `/crm/leads/${encodeURIComponent(leadId)}`,
@@ -927,25 +737,6 @@ export function useAddLeadActivity(leadId: string) {
           ? payload.attachments
           : undefined
       const cleanFollowUp = payload.followUpAt?.trim() || undefined
-
-      if (USE_MOCK_DB) {
-        await delay(180)
-        const activity: LeadActivity = {
-          id: `act-${Date.now()}`,
-          enquiryId: leadId,
-          adminId: payload.adminId ?? 'usr-rep-1',
-          adminName: payload.adminName ?? 'Advisor',
-          studentId: null,
-          type: payload.type,
-          notes: cleanNotes,
-          attachments: cleanAttachments,
-          isInternal: payload.isInternal,
-          followUpAt: cleanFollowUp ?? null,
-          createdAt: new Date().toISOString(),
-        }
-        db.activities.push(activity)
-        return activity
-      }
 
       const body: Record<string, unknown> = {
         type: payload.type,
@@ -980,61 +771,6 @@ export function useSendProspectEmail(leadId: string) {
       senderId?: string
       senderName?: string
     }) => {
-      if (USE_MOCK_DB) {
-        await delay(260)
-        const lead = db.enquiries.find((e) => e.id === leadId)
-        if (!lead) throw new Error('Lead not found')
-
-        let inv = db.invitations.find(
-          (i) => i.enquiryId === leadId && i.status === 'SENT',
-        )
-        if (!inv) {
-          const token = `fsh-inv-${lead.referenceNumber.toLowerCase()}-${Math.random().toString(36).slice(2, 7)}`
-          inv = {
-            id: `inv-${Date.now()}`,
-            enquiryId: leadId,
-            token,
-            expiresAt: new Date(
-              Date.now() + db.settings.invitationExpiryHours * 3600 * 1000,
-            ).toISOString(),
-            usedAt: null,
-            status: 'SENT',
-            createdAt: new Date().toISOString(),
-          }
-          db.invitations.unshift(inv)
-        }
-        if (lead.registrationStatus !== 'Registered') {
-          lead.registrationStatus = 'Invitation Sent'
-        }
-
-        const emailRecord: EmailRecord = {
-          id: `eml-${Date.now()}`,
-          enquiryId: leadId,
-          senderId: payload.senderId ?? 'usr-rep-1',
-          senderName: payload.senderName ?? 'Advisor',
-          recipientEmail: lead.email,
-          subject: payload.subject.trim(),
-          body: payload.body.trim(),
-          deliveryStatus: 'DELIVERED',
-          sentAt: new Date().toISOString(),
-        }
-        db.emails.unshift(emailRecord)
-        db.activities.push({
-          id: `act-${Date.now()}`,
-          enquiryId: leadId,
-          adminId: payload.senderId ?? 'usr-rep-1',
-          adminName: payload.senderName ?? 'Advisor',
-          studentId: null,
-          type: 'EMAIL',
-          notes: `Sent branded email "${payload.subject.trim()}" with registration link.`,
-          isInternal: false,
-          followUpAt: null,
-          createdAt: new Date().toISOString(),
-        })
-
-        return { emailRecord, invitation: inv }
-      }
-
       const raw = await apiClient.post<unknown>(
         `/crm/leads/${encodeURIComponent(leadId)}/send-email`,
         {
@@ -1059,34 +795,6 @@ export function useRegenerateInvitation(leadId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (): Promise<RegistrationInvitation> => {
-      if (USE_MOCK_DB) {
-        await delay(180)
-        const lead = db.enquiries.find((e) => e.id === leadId)
-        if (!lead) throw new Error('Lead not found')
-        db.invitations.forEach((i) => {
-          if (i.enquiryId === leadId && i.status === 'SENT') {
-            i.status = 'EXPIRED'
-          }
-        })
-        const token = `fsh-inv-${lead.referenceNumber.toLowerCase()}-${Math.random().toString(36).slice(2, 7)}`
-        const inv: RegistrationInvitation = {
-          id: `inv-${Date.now()}`,
-          enquiryId: leadId,
-          token,
-          expiresAt: new Date(
-            Date.now() + db.settings.invitationExpiryHours * 3600 * 1000,
-          ).toISOString(),
-          usedAt: null,
-          status: 'SENT',
-          createdAt: new Date().toISOString(),
-        }
-        db.invitations.unshift(inv)
-        if (lead.registrationStatus !== 'Registered') {
-          lead.registrationStatus = 'Invitation Sent'
-        }
-        return inv
-      }
-
       const raw = await apiClient.post<unknown>(
         `/crm/leads/${encodeURIComponent(leadId)}/invitations/regenerate`,
       )
@@ -1109,33 +817,6 @@ export function useRequestLeadPayment(leadId: string) {
       const message =
         customMessage?.trim() || DEFAULT_PAYMENT_REQUEST_MESSAGE
 
-      if (USE_MOCK_DB) {
-        await delay(200)
-        const lead = db.enquiries.find((e) => e.id === leadId)
-        if (!lead) throw new Error('Lead not found')
-        lead.payment = {
-          id: lead.payment?.id ?? `pay-${Date.now()}`,
-          status: 'PENDING',
-          amount: lead.payment?.amount ?? 50000,
-          currency: lead.payment?.currency ?? 'NGN',
-          reference:
-            lead.payment?.reference ?? `FSH-PAY-${lead.referenceNumber}`,
-        }
-        db.activities.push({
-          id: `act-${Date.now()}`,
-          enquiryId: leadId,
-          adminId: 'usr-rep-1',
-          adminName: 'Advisor',
-          studentId: null,
-          type: 'NOTE',
-          notes: `Payment requested: ${message}`,
-          isInternal: false,
-          followUpAt: null,
-          createdAt: new Date().toISOString(),
-        })
-        return lead.payment
-      }
-
       return apiClient.post<unknown>(
         `/crm/leads/${encodeURIComponent(leadId)}/request-payment`,
         { customMessage: message },
@@ -1157,50 +838,6 @@ export function useTransferLead(leadId: string) {
       fromRepId?: string
       fromRepName?: string
     }): Promise<ProspectTransfer> => {
-      if (USE_MOCK_DB) {
-        await delay(240)
-        const lead = db.enquiries.find((e) => e.id === leadId)
-        if (!lead) throw new Error('Lead not found')
-        if (!isLeadQualified(lead.leadStatus)) {
-          throw new Error(
-            'Only Qualified prospects can be transferred to Application Admin.',
-          )
-        }
-        const targetAdmin = db.users.find((u) => u.id === payload.toAppAdminId)
-        if (!targetAdmin) throw new Error('Target Application Admin not found')
-
-        lead.leadStatus = 'Transferred'
-        lead.studentFacingStatus = 'In Application Review'
-
-        const transfer: ProspectTransfer = {
-          id: `trf-${Date.now()}`,
-          enquiryId: leadId,
-          fromRepId: payload.fromRepId ?? 'usr-rep-1',
-          fromRepName: payload.fromRepName ?? 'Customer Rep',
-          toAppAdminId: targetAdmin.id,
-          toAppAdminName: targetAdmin.name,
-          handoverNotes: payload.handoverNotes.trim(),
-          status: 'PENDING',
-          acceptedAt: null,
-          createdAt: new Date().toISOString(),
-        }
-        db.transfers.unshift(transfer)
-
-        db.auditLogs.unshift({
-          id: `aud-${Date.now()}`,
-          actorId: payload.fromRepId ?? 'usr-rep-1',
-          actorName: payload.fromRepName ?? 'Customer Rep',
-          actorRole: 'CUSTOMER_REP',
-          action: 'PROSPECT_TRANSFERRED',
-          entityType: 'Enquiry',
-          entityId: lead.referenceNumber,
-          metadata: { toAdmin: targetAdmin.name },
-          createdAt: new Date().toISOString(),
-        })
-
-        return transfer
-      }
-
       const raw = await apiClient.post<unknown>(
         `/crm/leads/${encodeURIComponent(leadId)}/transfer`,
         {
@@ -1241,37 +878,6 @@ export function useCrmAppointments(filters?: CrmAppointmentsFilters) {
       status: statusFilter,
     }),
     queryFn: async (): Promise<PaginatedResult<Appointment>> => {
-      if (USE_MOCK_DB) {
-        await delay()
-        let items = db.appointments.map(normalizeCrmAppointment)
-        if (statusFilter) {
-          items = items.filter((apt) => apt.status === statusFilter)
-        }
-        if (searchTrimmed) {
-          const q = searchTrimmed.toLowerCase()
-          items = items.filter(
-            (apt) =>
-              apt.studentName.toLowerCase().includes(q) ||
-              (apt.studentEmail ?? '').toLowerCase().includes(q) ||
-              (apt.adminName ?? '').toLowerCase().includes(q) ||
-              apt.type.toLowerCase().includes(q) ||
-              apt.notes.toLowerCase().includes(q),
-          )
-        }
-        const total = items.length
-        const start = (page - 1) * limit
-        const paged = items.slice(start, start + limit)
-        return {
-          items: paged,
-          meta: {
-            total,
-            page,
-            limit,
-            totalPages: Math.max(1, Math.ceil(total / Math.max(1, limit))),
-          },
-        }
-      }
-
       const raw = await apiClient.getRaw<unknown>('/crm/appointments', {
         params: {
           page,
@@ -1311,26 +917,6 @@ export function useUpdateCrmAppointment() {
       }
       if (input.notes !== undefined) body.notes = input.notes
 
-      if (USE_MOCK_DB) {
-        await delay(180)
-        const apt = db.appointments.find((a) => a.id === input.id)
-        if (!apt) throw new Error('Appointment not found')
-        if (input.status !== undefined) apt.status = input.status
-        if (input.scheduledAt !== undefined) apt.scheduledAt = input.scheduledAt
-        if (input.adminId !== undefined) {
-          apt.adminId = input.adminId
-          const matchedAdmin = db.users.find((u) => u.id === input.adminId)
-          apt.adminName = matchedAdmin?.name ?? apt.adminName
-        }
-        if (input.locationDetails !== undefined) {
-          const trimmedLoc = input.locationDetails.trim()
-          apt.locationDetails = trimmedLoc.length > 0 ? trimmedLoc : null
-        }
-        if (input.notes !== undefined) apt.notes = input.notes
-        apt.updatedAt = new Date().toISOString()
-        return normalizeCrmAppointment(apt)
-      }
-
       const raw = await apiClient.patch<unknown>(
         `/crm/appointments/${encodeURIComponent(input.id)}`,
         body,
@@ -1348,20 +934,6 @@ export function useCrmAvailability() {
   return useQuery({
     queryKey: crmKeys.availability,
     queryFn: async (): Promise<AppointmentAvailability> => {
-      if (USE_MOCK_DB) {
-        await delay(120)
-        return {
-          weeklySchedule: mockAvailabilityState.weeklySchedule.map((d) => ({
-            ...d,
-            timeSlots: [...d.timeSlots],
-          })),
-          dateOverrides: mockAvailabilityState.dateOverrides.map((d) => ({
-            ...d,
-            timeSlots: [...d.timeSlots],
-          })),
-        }
-      }
-
       const raw = await apiClient.get<unknown>('/crm/appointments/availability')
       return normalizeAvailability(raw)
     },
@@ -1374,21 +946,6 @@ export function useUpdateWeeklyAvailability() {
     mutationFn: async (
       days: { dayOfWeek: number; isActive: boolean; timeSlots: string[] }[],
     ): Promise<AppointmentAvailability> => {
-      if (USE_MOCK_DB) {
-        await delay(180)
-        mockAvailabilityState = {
-          ...mockAvailabilityState,
-          weeklySchedule: days.map((d) => ({
-            dayOfWeek: d.dayOfWeek,
-            dayName: DAY_NAMES[d.dayOfWeek] ?? `Day ${d.dayOfWeek}`,
-            isActive: d.isActive,
-            timeSlots: [...d.timeSlots],
-            updatedAt: new Date().toISOString(),
-          })),
-        }
-        return mockAvailabilityState
-      }
-
       const raw = await apiClient.put<unknown>(
         '/crm/appointments/availability/weekly',
         { days },
@@ -1416,32 +973,6 @@ export function useUpsertDateAvailability() {
         note?: string
       }[],
     ): Promise<AppointmentAvailability> => {
-      if (USE_MOCK_DB) {
-        await delay(180)
-        const nextOverrides = [...mockAvailabilityState.dateOverrides]
-        for (const entry of dates) {
-          const idx = nextOverrides.findIndex((o) => o.date === entry.date)
-          const item: DateAvailabilityOverride = {
-            id: idx >= 0 ? nextOverrides[idx].id : `ovr-${Date.now()}`,
-            date: entry.date,
-            isClosed: entry.isClosed,
-            timeSlots: entry.isClosed ? [] : [...entry.timeSlots],
-            note: entry.note?.trim() || null,
-          }
-          if (idx >= 0) {
-            nextOverrides[idx] = item
-          } else {
-            nextOverrides.push(item)
-          }
-        }
-        nextOverrides.sort((a, b) => a.date.localeCompare(b.date))
-        mockAvailabilityState = {
-          ...mockAvailabilityState,
-          dateOverrides: nextOverrides,
-        }
-        return mockAvailabilityState
-      }
-
       const raw = await apiClient.put<unknown>(
         '/crm/appointments/availability/dates',
         { dates },
@@ -1462,17 +993,6 @@ export function useDeleteDateAvailability() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (date: string): Promise<void> => {
-      if (USE_MOCK_DB) {
-        await delay(140)
-        mockAvailabilityState = {
-          ...mockAvailabilityState,
-          dateOverrides: mockAvailabilityState.dateOverrides.filter(
-            (o) => o.date !== date,
-          ),
-        }
-        return
-      }
-
       await apiClient.delete<unknown>(
         `/crm/appointments/availability/dates/${encodeURIComponent(date)}`,
       )
