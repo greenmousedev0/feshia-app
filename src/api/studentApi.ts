@@ -5,13 +5,16 @@ import type {
   ActivityAttachment,
   ActivityType,
   Appointment,
+  AppointmentLocationType,
   AppointmentStatus,
   BlogPost,
+  BlogStatus,
   Enquiry,
   EnquirySource,
   LeadActivity,
   LeadStatus,
   NotificationItem,
+  PaymentConfig,
   RegistrationStatus,
   StudentPayment,
   StudentProfile,
@@ -24,8 +27,11 @@ export const studentKeys = {
   enquiries: (userId: string) => ['student', 'enquiries', userId] as const,
   enquiry: (userId: string, id: string) => ['student', 'enquiry', userId, id] as const,
   appointments: (userId: string) => ['student', 'appointments', userId] as const,
-  slots: ['student', 'appointment-slots'] as const,
+  slotsRoot: ['student', 'appointment-slots'] as const,
+  slots: (date?: string) => ['student', 'appointment-slots', date ?? 'default'] as const,
   blogs: (userId: string) => ['student', 'blogs', userId] as const,
+  paymentConfig: ['payments', 'config'] as const,
+  payments: (userId: string) => ['student', 'payments', userId] as const,
 }
 
 export interface StudentDashboardSummary {
@@ -774,26 +780,89 @@ export function usePostStudentFollowUp(userId: string, enquiryId: string) {
   })
 }
 
-export function useAppointmentSlots() {
+// ---------------------------------------------------------------------------
+// Section 11: Student Appointments
+// ---------------------------------------------------------------------------
+
+export interface AppointmentSlot {
+  iso: string
+  available: boolean
+}
+
+export function getDefaultAppointmentSlotDate(): string {
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000)
+  return tomorrow.toISOString().slice(0, 10)
+}
+
+function normalizeSlotEntry(entry: unknown): AppointmentSlot | null {
+  if (typeof entry === 'string') {
+    const iso = entry.trim()
+    return iso.length > 0 ? { iso, available: true } : null
+  }
+  if (isRecord(entry)) {
+    const iso =
+      asString(entry.iso) ??
+      asString(entry.scheduledAt) ??
+      asString(entry.startTime)
+    if (!iso) return null
+    const available =
+      typeof entry.available === 'boolean' ? entry.available : true
+    return { iso, available }
+  }
+  return null
+}
+
+export function normalizeAppointmentSlots(
+  raw: unknown,
+  targetDate?: string,
+): AppointmentSlot[] {
+  let rawList: unknown[] = []
+  if (Array.isArray(raw)) {
+    rawList = raw
+  } else if (isRecord(raw)) {
+    if (Array.isArray(raw.slots)) {
+      rawList = raw.slots
+    } else if (isRecord(raw.slotsByDate)) {
+      const byDate = raw.slotsByDate
+      if (targetDate && Array.isArray(byDate[targetDate])) {
+        rawList = byDate[targetDate] as unknown[]
+      } else {
+        rawList = Object.values(byDate).flatMap((v) =>
+          Array.isArray(v) ? v : [],
+        )
+      }
+    }
+  }
+
+  return rawList
+    .map(normalizeSlotEntry)
+    .filter((slot): slot is AppointmentSlot => slot !== null)
+}
+
+export function useAppointmentSlots(date?: string) {
+  const targetDate = date?.trim() || getDefaultAppointmentSlotDate()
   return useQuery({
-    queryKey: studentKeys.slots,
-    queryFn: async () => {
-      await delay(120)
-      const allSlots = [
-        '2026-12-14T10:00:00Z',
-        '2026-12-14T14:00:00Z',
-        '2026-12-15T11:00:00Z',
-        '2026-12-16T15:30:00Z',
-        '2026-12-17T09:30:00Z',
-        '2026-12-18T14:00:00Z',
-      ]
-      const booked = new Set(
-        db.appointments.filter((a) => a.status !== 'CANCELLED').map((a) => a.scheduledAt),
-      )
-      return allSlots.map((iso) => ({
-        iso,
-        available: !booked.has(iso),
-      }))
+    queryKey: studentKeys.slots(targetDate),
+    queryFn: async (): Promise<AppointmentSlot[]> => {
+      if (USE_MOCK_DB) {
+        await delay(120)
+        const times = ['09:30:00Z', '11:00:00Z', '14:00:00Z', '15:30:00Z']
+        const allSlots = times.map((t) => `${targetDate}T${t}`)
+        const booked = new Set(
+          db.appointments
+            .filter((a) => a.status !== 'CANCELLED')
+            .map((a) => a.scheduledAt),
+        )
+        return allSlots.map((iso) => ({
+          iso,
+          available: !booked.has(iso),
+        }))
+      }
+
+      const raw = await apiClient.get<unknown>('/student/appointments/slots', {
+        params: { date: targetDate },
+      })
+      return normalizeAppointmentSlots(raw, targetDate)
     },
   })
 }
@@ -802,43 +871,78 @@ export function useStudentAppointments(userId: string) {
   return useQuery({
     queryKey: studentKeys.appointments(userId),
     enabled: Boolean(userId),
-    queryFn: async () => {
-      await delay()
-      return db.appointments.filter((a) => a.studentId === userId)
+    queryFn: async (): Promise<Appointment[]> => {
+      if (USE_MOCK_DB) {
+        await delay()
+        return db.appointments
+          .filter((a) => a.studentId === userId)
+          .map((a) => normalizeStudentAppointment(a))
+      }
+
+      const raw = await apiClient.get<unknown>('/student/appointments')
+      const list = Array.isArray(raw)
+        ? raw
+        : isRecord(raw) && Array.isArray(raw.appointments)
+          ? raw.appointments
+          : isRecord(raw) && Array.isArray(raw.items)
+            ? raw.items
+            : []
+      return list.map((item) => normalizeStudentAppointment(item))
     },
   })
+}
+
+export interface BookAppointmentInput {
+  scheduledAt: string
+  type: Appointment['type']
+  locationType?: AppointmentLocationType
+  notes?: string
 }
 
 export function useBookAppointment(userId: string, studentName: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (payload: {
-      scheduledAt: string
-      type: Appointment['type']
-      notes: string
-    }) => {
-      await delay(220)
-      const conflict = db.appointments.find(
-        (a) => a.scheduledAt === payload.scheduledAt && a.status !== 'CANCELLED',
-      )
-      if (conflict) throw new Error('This slot is no longer available.')
-      const apt: Appointment = {
-        id: `apt-${Date.now()}`,
-        studentId: userId,
-        studentName,
-        adminId: null,
-        adminName: null,
+    mutationFn: async (payload: BookAppointmentInput): Promise<Appointment> => {
+      const locationType: AppointmentLocationType =
+        payload.locationType ?? 'VIRTUAL'
+      const notes = (payload.notes ?? '').trim()
+
+      if (USE_MOCK_DB) {
+        await delay(220)
+        const conflict = db.appointments.find(
+          (a) =>
+            a.scheduledAt === payload.scheduledAt && a.status !== 'CANCELLED',
+        )
+        if (conflict) throw new Error('This slot is no longer available.')
+        const apt: Appointment = {
+          id: `apt-${Date.now()}`,
+          studentId: userId,
+          studentName,
+          adminId: null,
+          adminName: null,
+          scheduledAt: payload.scheduledAt,
+          type: payload.type,
+          locationType,
+          notes,
+          status: 'PENDING',
+        }
+        db.appointments.unshift(apt)
+        return normalizeStudentAppointment(apt)
+      }
+
+      const raw = await apiClient.post<unknown>('/student/appointments', {
         scheduledAt: payload.scheduledAt,
         type: payload.type,
-        notes: payload.notes,
-        status: 'PENDING',
-      }
-      db.appointments.unshift(apt)
-      return apt
+        locationType,
+        notes,
+      })
+      return normalizeStudentAppointment(raw)
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: studentKeys.appointments(userId) })
-      queryClient.invalidateQueries({ queryKey: studentKeys.slots })
+      queryClient.invalidateQueries({
+        queryKey: studentKeys.appointments(userId),
+      })
+      queryClient.invalidateQueries({ queryKey: studentKeys.slotsRoot })
       queryClient.invalidateQueries({ queryKey: studentKeys.dashboard(userId) })
     },
   })
@@ -847,29 +951,159 @@ export function useBookAppointment(userId: string, studentName: string) {
 export function useCancelAppointment(userId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (appointmentId: string) => {
-      await delay(180)
-      const apt = db.appointments.find(
-        (a) => a.id === appointmentId && a.studentId === userId,
+    mutationFn: async (appointmentId: string): Promise<Appointment> => {
+      if (USE_MOCK_DB) {
+        await delay(180)
+        const apt = db.appointments.find(
+          (a) => a.id === appointmentId && a.studentId === userId,
+        )
+        if (!apt) throw new Error('Appointment not found')
+        apt.status = 'CANCELLED'
+        return normalizeStudentAppointment(apt)
+      }
+
+      const raw = await apiClient.patch<unknown>(
+        `/student/appointments/${encodeURIComponent(appointmentId)}/cancel`,
       )
-      if (!apt) throw new Error('Appointment not found')
-      apt.status = 'CANCELLED'
-      return apt
+      return normalizeStudentAppointment(raw)
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: studentKeys.appointments(userId) })
-      queryClient.invalidateQueries({ queryKey: studentKeys.slots })
+      queryClient.invalidateQueries({
+        queryKey: studentKeys.appointments(userId),
+      })
+      queryClient.invalidateQueries({ queryKey: studentKeys.slotsRoot })
+      queryClient.invalidateQueries({ queryKey: studentKeys.dashboard(userId) })
     },
   })
+}
+
+export interface RescheduleResponseInput {
+  appointmentId: string
+  decision: 'ACCEPT' | 'REJECT'
+  reason?: string
+}
+
+export function useRespondToReschedule(userId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      appointmentId,
+      decision,
+      reason,
+    }: RescheduleResponseInput): Promise<Appointment> => {
+      const trimmedReason = reason?.trim() ?? ''
+
+      if (USE_MOCK_DB) {
+        await delay(180)
+        const apt = db.appointments.find(
+          (a) => a.id === appointmentId && a.studentId === userId,
+        )
+        if (!apt) throw new Error('Appointment not found')
+        apt.status = decision === 'ACCEPT' ? 'CONFIRMED' : 'CANCELLED'
+        if (trimmedReason) {
+          apt.rescheduleResponseNote = trimmedReason
+        }
+        return normalizeStudentAppointment(apt)
+      }
+
+      const body: Record<string, unknown> = { decision }
+      if (trimmedReason.length > 0) {
+        body.reason = trimmedReason
+      }
+
+      const raw = await apiClient.patch<unknown>(
+        `/student/appointments/${encodeURIComponent(appointmentId)}/reschedule-response`,
+        body,
+      )
+      return normalizeStudentAppointment(raw)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: studentKeys.appointments(userId),
+      })
+      queryClient.invalidateQueries({ queryKey: studentKeys.slotsRoot })
+      queryClient.invalidateQueries({ queryKey: studentKeys.dashboard(userId) })
+    },
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Section 12: Student Blogs
+// ---------------------------------------------------------------------------
+
+export function normalizeBlogPost(rawInput: unknown): BlogPost {
+  const raw = isRecord(rawInput) ? rawInput : {}
+  const author = isRecord(raw.author) ? raw.author : null
+  const images = Array.isArray(raw.images)
+    ? raw.images
+        .filter((item): item is string => typeof item === 'string')
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0)
+    : undefined
+
+  return {
+    id: asString(raw.id) ?? '',
+    title: asString(raw.title) ?? '',
+    slug: asString(raw.slug) ?? '',
+    content: typeof raw.content === 'string' ? raw.content : '',
+    excerpt: typeof raw.excerpt === 'string' ? raw.excerpt : '',
+    coverImage: asString(raw.coverImage) ?? '',
+    images: images && images.length > 0 ? images : undefined,
+    authorId: asString(raw.authorId) ?? asString(author?.id) ?? '',
+    authorName: asString(raw.authorName) ?? asString(author?.name) ?? '',
+    authorType: (asString(raw.authorType) ?? 'STUDENT') as BlogPost['authorType'],
+    category: asString(raw.category) ?? 'Student Life',
+    status: (asString(raw.status) ?? 'DRAFT') as BlogStatus,
+    rejectionReason: asString(raw.rejectionReason) ?? null,
+    publishedAt: asString(raw.publishedAt) ?? null,
+  }
+}
+
+export interface CreateStudentBlogInput {
+  title: string
+  category: string
+  excerpt: string
+  content: string
+  images?: string[]
+  coverImage?: string
+}
+
+export interface UpdateStudentBlogInput {
+  id: string
+  title?: string
+  category?: string
+  excerpt?: string
+  content?: string
+  images?: string[]
+  coverImage?: string
+}
+
+function sanitizeImageUrls(urls?: string[]): string[] {
+  if (!Array.isArray(urls)) return []
+  return urls.map((u) => u.trim()).filter((u) => u.length > 0)
 }
 
 export function useStudentBlogs(userId: string) {
   return useQuery({
     queryKey: studentKeys.blogs(userId),
     enabled: Boolean(userId),
-    queryFn: async () => {
-      await delay()
-      return db.blogs.filter((b) => b.authorId === userId)
+    queryFn: async (): Promise<BlogPost[]> => {
+      if (USE_MOCK_DB) {
+        await delay()
+        return db.blogs
+          .filter((b) => b.authorId === userId)
+          .map((b) => normalizeBlogPost(b))
+      }
+
+      const raw = await apiClient.get<unknown>('/student/blogs')
+      const list = Array.isArray(raw)
+        ? raw
+        : isRecord(raw) && Array.isArray(raw.blogs)
+          ? raw.blogs
+          : isRecord(raw) && Array.isArray(raw.items)
+            ? raw.items
+            : []
+      return list.map((item) => normalizeBlogPost(item))
     },
   })
 }
@@ -877,38 +1111,353 @@ export function useStudentBlogs(userId: string) {
 export function useCreateStudentBlog(userId: string, authorName: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (payload: {
-      title: string
-      category: string
-      excerpt: string
-      content: string
-      submitForReview: boolean
-    }) => {
-      await delay(240)
-      const post: BlogPost = {
-        id: `blog-${Date.now()}`,
-        title: payload.title,
-        slug: payload.title
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/(^-|-$)/g, ''),
-        excerpt: payload.excerpt,
-        content: payload.content,
-        coverImage:
-          'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&w=1000&q=80',
-        authorId: userId,
-        authorName,
-        authorType: 'STUDENT',
-        category: payload.category,
-        status: payload.submitForReview ? 'PENDING_REVIEW' : 'DRAFT',
-        publishedAt: null,
+    mutationFn: async (payload: CreateStudentBlogInput): Promise<BlogPost> => {
+      const title = payload.title.trim()
+      const category = payload.category.trim()
+      const excerpt = payload.excerpt.trim()
+      const content = payload.content.trim()
+      const images = sanitizeImageUrls(payload.images)
+      const coverImage = payload.coverImage?.trim() ?? ''
+
+      if (USE_MOCK_DB) {
+        await delay(240)
+        const post: BlogPost = {
+          id: `blog-${Date.now()}`,
+          title,
+          slug: title
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/(^-|-$)/g, ''),
+          excerpt,
+          content,
+          coverImage,
+          images: images.length > 0 ? images : undefined,
+          authorId: userId,
+          authorName,
+          authorType: 'STUDENT',
+          category,
+          status: 'PENDING_REVIEW',
+          publishedAt: null,
+        }
+        db.blogs.unshift(post)
+        return normalizeBlogPost(post)
       }
-      db.blogs.unshift(post)
-      return post
+
+      const body: Record<string, unknown> = {
+        title,
+        content,
+        excerpt,
+        category,
+        images,
+      }
+      if (coverImage.length > 0) {
+        body.coverImage = coverImage
+      }
+
+      const raw = await apiClient.post<unknown>('/student/blogs', body)
+      return normalizeBlogPost(raw)
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: studentKeys.blogs(userId) })
+      queryClient.invalidateQueries({ queryKey: studentKeys.dashboard(userId) })
       queryClient.invalidateQueries({ queryKey: ['cms', 'blogs'] })
     },
   })
+}
+
+export function useUpdateStudentBlog(userId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      id,
+      ...payload
+    }: UpdateStudentBlogInput): Promise<BlogPost> => {
+      const coverImage = payload.coverImage?.trim()
+      const images =
+        payload.images !== undefined
+          ? sanitizeImageUrls(payload.images)
+          : undefined
+
+      if (USE_MOCK_DB) {
+        await delay(220)
+        const existing = db.blogs.find(
+          (b) => b.id === id && b.authorId === userId,
+        )
+        if (!existing) throw new Error('Blog post not found')
+        if (payload.title !== undefined) existing.title = payload.title.trim()
+        if (payload.category !== undefined) {
+          existing.category = payload.category.trim()
+        }
+        if (payload.excerpt !== undefined) {
+          existing.excerpt = payload.excerpt.trim()
+        }
+        if (payload.content !== undefined) {
+          existing.content = payload.content.trim()
+        }
+        if (coverImage !== undefined) {
+          existing.coverImage = coverImage
+        }
+        if (images !== undefined) {
+          existing.images = images.length > 0 ? images : undefined
+        }
+        return normalizeBlogPost(existing)
+      }
+
+      const body: Record<string, unknown> = {}
+      if (payload.title !== undefined) body.title = payload.title.trim()
+      if (payload.category !== undefined) body.category = payload.category.trim()
+      if (payload.excerpt !== undefined) body.excerpt = payload.excerpt.trim()
+      if (payload.content !== undefined) body.content = payload.content.trim()
+      if (images !== undefined) body.images = images
+      if (coverImage && coverImage.length > 0) {
+        body.coverImage = coverImage
+      }
+
+      const raw = await apiClient.patch<unknown>(
+        `/student/blogs/${encodeURIComponent(id)}`,
+        body,
+      )
+      return normalizeBlogPost(raw)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: studentKeys.blogs(userId) })
+      queryClient.invalidateQueries({ queryKey: studentKeys.dashboard(userId) })
+      queryClient.invalidateQueries({ queryKey: ['cms', 'blogs'] })
+    },
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Section 13: Student Payments
+// ---------------------------------------------------------------------------
+
+export interface InitializePaymentResult {
+  reference: string
+  authorizationUrl: string | null
+  accessCode: string | null
+  publicKey: string | null
+}
+
+const mockStudentPaymentsStore: StudentPayment[] = [
+  {
+    id: 'pay-mock-1',
+    enquiryId: 'enq-1',
+    enquiryReference: 'FSH-2026-1042',
+    studentId: 'usr-student-1',
+    studentName: 'Amara Okafor',
+    studentEmail: 'amara.okafor@example.com',
+    amount: 50000,
+    currency: 'NGN',
+    status: 'PENDING',
+    reference: 'FESHIA-PAY-1042',
+    description: 'FESHIA Application Processing Fee',
+    customMessage: 'Please complete your application processing fee to proceed.',
+    createdAt: '2026-12-10T10:00:00Z',
+  },
+]
+
+export function normalizePaymentConfig(rawInput: unknown): PaymentConfig {
+  const raw = isRecord(rawInput) ? rawInput : {}
+  return {
+    enabled: typeof raw.enabled === 'boolean' ? raw.enabled : true,
+    amount: asNumber(raw.amount) ?? 0,
+    currency: asString(raw.currency) ?? 'NGN',
+    description:
+      asString(raw.description) ?? 'FESHIA Application Processing Fee',
+    publicKeyConfigured: Boolean(raw.publicKeyConfigured),
+    publicKey: asString(raw.publicKey) ?? null,
+  }
+}
+
+export function normalizeInitializePaymentResult(
+  rawInput: unknown,
+): InitializePaymentResult {
+  const raw = isRecord(rawInput) ? rawInput : {}
+  const nestedPayment = isRecord(raw.payment) ? raw.payment : null
+
+  return {
+    reference:
+      asString(raw.reference) ?? asString(nestedPayment?.reference) ?? '',
+    authorizationUrl:
+      asString(raw.authorizationUrl) ??
+      asString(raw.authorization_url) ??
+      asString(nestedPayment?.authorizationUrl) ??
+      asString(nestedPayment?.authorization_url) ??
+      null,
+    accessCode:
+      asString(raw.accessCode) ??
+      asString(raw.access_code) ??
+      asString(nestedPayment?.accessCode) ??
+      asString(nestedPayment?.access_code) ??
+      null,
+    publicKey:
+      asString(raw.publicKey) ??
+      asString(raw.public_key) ??
+      asString(nestedPayment?.publicKey) ??
+      asString(nestedPayment?.public_key) ??
+      null,
+  }
+}
+
+export function usePaymentConfig() {
+  return useQuery({
+    queryKey: studentKeys.paymentConfig,
+    queryFn: async (): Promise<PaymentConfig> => {
+      if (USE_MOCK_DB) {
+        await delay(100)
+        return {
+          enabled: true,
+          amount: 50000,
+          currency: 'NGN',
+          description: 'FESHIA Application Processing Fee',
+          publicKeyConfigured: false,
+          publicKey: null,
+        }
+      }
+
+      const raw = await apiClient.get<unknown>('/payments/config', {
+        skipAuth: true,
+      })
+      return normalizePaymentConfig(raw)
+    },
+  })
+}
+
+export function useStudentPayments(userId: string) {
+  return useQuery({
+    queryKey: studentKeys.payments(userId),
+    enabled: Boolean(userId),
+    queryFn: async (): Promise<StudentPayment[]> => {
+      if (USE_MOCK_DB) {
+        await delay()
+        return mockStudentPaymentsStore
+          .filter((p) => !p.studentId || p.studentId === userId)
+          .map((p) => normalizePaymentRecord(p))
+          .filter((p): p is StudentPayment => p !== null)
+      }
+
+      const raw = await apiClient.get<unknown>('/student/payments')
+      const list = Array.isArray(raw)
+        ? raw
+        : isRecord(raw) && Array.isArray(raw.items)
+          ? raw.items
+          : isRecord(raw) && Array.isArray(raw.payments)
+            ? raw.payments
+            : []
+      return list
+        .map((item) => normalizePaymentRecord(item))
+        .filter((p): p is StudentPayment => p !== null)
+    },
+  })
+}
+
+export function useInitializeStudentPayment(userId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (paymentId: string): Promise<InitializePaymentResult> => {
+      if (USE_MOCK_DB) {
+        await delay(200)
+        const existing = mockStudentPaymentsStore.find((p) => p.id === paymentId)
+        const reference = existing?.reference || `FESHIA-MOCK-${Date.now()}`
+        const accessCode = `mock_access_${Date.now()}`
+        const authorizationUrl = `https://checkout.paystack.com/${accessCode}`
+        if (existing) {
+          existing.reference = reference
+          existing.accessCode = accessCode
+          existing.authorizationUrl = authorizationUrl
+        }
+        return {
+          reference,
+          authorizationUrl,
+          accessCode,
+          publicKey: null,
+        }
+      }
+
+      const raw = await apiClient.post<unknown>(
+        `/student/payments/${encodeURIComponent(paymentId)}/initialize`,
+        {},
+      )
+      return normalizeInitializePaymentResult(raw)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: studentKeys.payments(userId) })
+    },
+  })
+}
+
+export function useVerifyStudentPayment(userId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (reference: string): Promise<StudentPayment> => {
+      const trimmedRef = reference.trim()
+      if (!trimmedRef) {
+        throw new Error('Payment reference is required for verification.')
+      }
+
+      if (USE_MOCK_DB) {
+        await delay(240)
+        const existing = mockStudentPaymentsStore.find(
+          (p) => p.reference === trimmedRef,
+        )
+        if (!existing) {
+          throw new Error('Payment record not found for that reference.')
+        }
+        existing.status = 'PAID'
+        existing.paidAt = new Date().toISOString()
+        existing.channel = 'card'
+        existing.gatewayResponse = 'Successful'
+        const normalized = normalizePaymentRecord(existing)
+        if (!normalized) throw new Error('Unable to verify payment.')
+        return normalized
+      }
+
+      const raw = await apiClient.get<unknown>(
+        `/student/payments/verify/${encodeURIComponent(trimmedRef)}`,
+      )
+      const normalized = normalizePaymentRecord(raw)
+      if (!normalized) {
+        throw new Error('Unexpected verification response from server.')
+      }
+      return normalized
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: studentKeys.payments(userId) })
+      queryClient.invalidateQueries({ queryKey: studentKeys.enquiries(userId) })
+      queryClient.invalidateQueries({ queryKey: studentKeys.dashboard(userId) })
+      queryClient.invalidateQueries({
+        queryKey: ['student', 'enquiry', userId],
+      })
+    },
+  })
+}
+
+export async function downloadStudentPaymentReceipt(
+  paymentId: string,
+  reference?: string | null,
+): Promise<{ blob: Blob; contentType: string; filename: string }> {
+  const safeRef = (reference?.trim() || paymentId).replace(/[^a-zA-Z0-9._-]/g, '_')
+
+  if (USE_MOCK_DB) {
+    await delay(150)
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Receipt ${safeRef}</title></head><body><h1>FESHIA Payment Receipt</h1><p>Reference: ${safeRef}</p><p>Status: PAID</p></body></html>`
+    return {
+      blob: new Blob([html], { type: 'text/html' }),
+      contentType: 'text/html',
+      filename: `feshia-receipt-${safeRef}.html`,
+    }
+  }
+
+  const res = await apiClient.getBlob(
+    `/student/payments/${encodeURIComponent(paymentId)}/receipt`,
+  )
+  const contentType = res.contentType ?? 'application/pdf'
+  const isHtml = contentType.toLowerCase().includes('html')
+  const ext = isHtml ? 'html' : 'pdf'
+  const filename = res.filename || `feshia-receipt-${safeRef}.${ext}`
+  return {
+    blob: res.blob,
+    contentType,
+    filename,
+  }
 }

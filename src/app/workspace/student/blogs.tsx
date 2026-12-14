@@ -1,6 +1,14 @@
-import { AlertCircle } from 'lucide-react-native'
+import { useState } from 'react'
+import { Image } from 'expo-image'
+import { AlertCircle, Pencil } from 'lucide-react-native'
 import { Alert, Platform, StyleSheet, Text, View } from 'react-native'
-import { useCreateStudentBlog, useStudentBlogs } from '@/api/studentApi'
+import { extract_message } from '@/api/client'
+import {
+  useCreateStudentBlog,
+  useStudentBlogs,
+  useUpdateStudentBlog,
+} from '@/api/studentApi'
+import type { BlogPost } from '@/api/types'
 import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
 import { RoleGuard } from '@/components/shared/RoleGuard'
 import { Badge } from '@/components/ui/Badge'
@@ -11,34 +19,57 @@ import { StatusBadge } from '@/components/ui/StatusBadge'
 import { formatDate } from '@/lib/utils'
 import { useAuth } from '@/store/authStore'
 import { colors, radii } from '@/theme/tokens'
-import { StudentBlogForm, type StudentBlogFormValues } from './_components/StudentBlogForm'
+import {
+  StudentBlogForm,
+  type StudentBlogFormValues,
+} from './_components/StudentBlogForm'
 
 const MIN_TAP = Platform.OS === 'android' ? 48 : 44
 
 export default function StudentBlogsScreen() {
   const { user } = useAuth()
+  const [editingPost, setEditingPost] = useState<BlogPost | null>(null)
   const blogsQuery = useStudentBlogs(user?.id ?? '')
-  const createMutation = useCreateStudentBlog(user?.id ?? '', user?.name ?? 'Student')
+  const createMutation = useCreateStudentBlog(
+    user?.id ?? '',
+    user?.name ?? 'Student',
+  )
+  const updateMutation = useUpdateStudentBlog(user?.id ?? '')
 
-  const handleSubmit = async (values: StudentBlogFormValues, submitForReview: boolean) => {
+  const handleSubmit = async (values: StudentBlogFormValues) => {
+    const excerpt =
+      values.excerpt?.trim() || values.content.trim().slice(0, 120)
     try {
-      await createMutation.mutateAsync({
-        title: values.title.trim(),
-        category: values.category.trim(),
-        excerpt: values.excerpt?.trim() || values.content.slice(0, 120),
-        content: values.content.trim(),
-        submitForReview,
-      })
-      Alert.alert(
-        submitForReview ? 'Submitted for Moderation' : 'Draft Saved',
-        submitForReview
-          ? 'An Article Admin will review your story before publication.'
-          : 'Your draft has been saved.',
-      )
+      if (editingPost) {
+        await updateMutation.mutateAsync({
+          id: editingPost.id,
+          title: values.title,
+          category: values.category,
+          excerpt,
+          content: values.content,
+          images: values.images,
+          coverImage: values.coverImage,
+        })
+        setEditingPost(null)
+        Alert.alert('Updated', 'Your blog post has been updated.')
+      } else {
+        await createMutation.mutateAsync({
+          title: values.title,
+          category: values.category,
+          excerpt,
+          content: values.content,
+          images: values.images,
+          coverImage: values.coverImage,
+        })
+        Alert.alert(
+          'Submitted',
+          'Your story has been saved and queued per editorial rules.',
+        )
+      }
     } catch (err) {
       Alert.alert(
-        'Submission Failed',
-        err instanceof Error ? err.message : 'Unable to save your blog post',
+        'Save Failed',
+        extract_message(err, 'Unable to save your blog post'),
       )
       throw err
     }
@@ -51,11 +82,16 @@ export default function StudentBlogsScreen() {
       <KeyboardAwareScreen>
         <ScreenHeader
           title="My Blogs"
-          description="Draft articles or submit study abroad stories for editorial review."
+          description="Write or update study abroad stories and track editorial review status."
           showBack
         />
 
-        <StudentBlogForm isPending={createMutation.isPending} onSubmit={handleSubmit} />
+        <StudentBlogForm
+          editingPost={editingPost}
+          isPending={createMutation.isPending || updateMutation.isPending}
+          onCancelEdit={() => setEditingPost(null)}
+          onSubmit={handleSubmit}
+        />
 
         <Card>
           <CardHeader>
@@ -75,7 +111,10 @@ export default function StudentBlogsScreen() {
                   Unable to load your submissions
                 </Text>
                 <Text maxFontSizeMultiplier={2} style={styles.inlineSub}>
-                  Please check your connection and try again.
+                  {extract_message(
+                    blogsQuery.error,
+                    'Please check your connection and try again.',
+                  )}
                 </Text>
                 <Button
                   size="sm"
@@ -93,12 +132,20 @@ export default function StudentBlogsScreen() {
                   No stories submitted yet
                 </Text>
                 <Text maxFontSizeMultiplier={2} style={styles.inlineSub}>
-                  Write a draft or submit your first study abroad story using the editor above.
+                  Write and submit your first study abroad story using the editor above.
                 </Text>
               </View>
             ) : (
               blogs.map((b) => (
                 <View key={b.id} style={styles.blogBox}>
+                  {b.coverImage ? (
+                    <Image
+                      source={{ uri: b.coverImage }}
+                      style={styles.coverThumb}
+                      contentFit="cover"
+                      accessibilityLabel={`Cover image for ${b.title}`}
+                    />
+                  ) : null}
                   <View style={styles.topRow}>
                     <Badge variant="outline">{b.category}</Badge>
                     <StatusBadge status={b.status} />
@@ -107,15 +154,26 @@ export default function StudentBlogsScreen() {
                     {b.title}
                   </Text>
                   {b.excerpt ? (
-                    <Text maxFontSizeMultiplier={2} style={styles.excerpt} numberOfLines={2}>
+                    <Text
+                      maxFontSizeMultiplier={2}
+                      style={styles.excerpt}
+                      numberOfLines={2}
+                    >
                       {b.excerpt}
                     </Text>
                   ) : null}
-                  {b.publishedAt ? (
-                    <Text maxFontSizeMultiplier={2} style={styles.metaText}>
-                      Published {formatDate(b.publishedAt)}
-                    </Text>
-                  ) : null}
+                  <View style={styles.metaRow}>
+                    {b.publishedAt ? (
+                      <Text maxFontSizeMultiplier={2} style={styles.metaText}>
+                        Published {formatDate(b.publishedAt)}
+                      </Text>
+                    ) : null}
+                    {b.images && b.images.length > 0 ? (
+                      <Text maxFontSizeMultiplier={2} style={styles.metaText}>
+                        {b.images.length} gallery image{b.images.length === 1 ? '' : 's'}
+                      </Text>
+                    ) : null}
+                  </View>
                   {b.rejectionReason ? (
                     <View style={styles.feedbackBox}>
                       <AlertCircle size={15} color={colors.destructive} />
@@ -124,6 +182,16 @@ export default function StudentBlogsScreen() {
                       </Text>
                     </View>
                   ) : null}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    style={styles.touchBtn}
+                    accessibilityLabel={`Edit blog post ${b.title}`}
+                    onPress={() => setEditingPost(b)}
+                  >
+                    <Pencil size={14} color={colors.foreground} />
+                    Edit Post
+                  </Button>
                 </View>
               ))
             )}
@@ -161,7 +229,13 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radii.lg,
     padding: 14,
-    gap: 6,
+    gap: 8,
+  },
+  coverThumb: {
+    width: '100%',
+    height: 120,
+    borderRadius: radii.md,
+    backgroundColor: colors.muted,
   },
   topRow: {
     flexDirection: 'row',
@@ -172,12 +246,12 @@ const styles = StyleSheet.create({
   },
   blogTitle: { fontSize: 15, fontWeight: '700', color: colors.foreground, lineHeight: 21 },
   excerpt: { fontSize: 13, lineHeight: 18.5, color: colors.mutedForeground },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   metaText: { fontSize: 12, fontWeight: '600', color: colors.mutedForeground },
   feedbackBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    marginTop: 4,
     padding: 10,
     borderRadius: radii.md,
     borderWidth: 1,

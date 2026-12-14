@@ -1,12 +1,36 @@
+import { useState } from 'react'
 import { useLocalSearchParams } from 'expo-router'
-import { Lock, Mail, MapPin, Phone, UserCheck } from 'lucide-react-native'
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import {
+  CreditCard,
+  Hand,
+  Lock,
+  Mail,
+  MapPin,
+  Phone,
+  UserCheck,
+} from 'lucide-react-native'
+import {
+  Alert,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { extract_message } from '@/api/client'
+import {
+  DEFAULT_PAYMENT_REQUEST_MESSAGE,
+  isLeadQualified,
+  isLeadTransferred,
+  toLeadStatusCode,
   useAddLeadActivity,
   useApplicationAdmins,
+  useClaimLead,
   useCrmLeadDetail,
   useRegenerateInvitation,
+  useRequestLeadPayment,
   useSendProspectEmail,
   useTransferLead,
   useUpdateLeadStatus,
@@ -16,7 +40,13 @@ import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
 import { RoleGuard } from '@/components/shared/RoleGuard'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/Card'
 import { FormField } from '@/components/ui/FormField'
 import { SelectModal } from '@/components/ui/SelectModal'
 import { EmptyState, LoadingState, ScreenHeader } from '@/components/ui/StateViews'
@@ -30,33 +60,36 @@ import { LeadTransferCard } from './_components/LeadTransferCard'
 
 const MIN_TAP = Platform.OS === 'android' ? 48 : 44
 
-const LEAD_STATUS_OPTIONS: { label: string; value: LeadStatus }[] = [
-  { label: 'New Lead', value: 'New Lead' },
-  { label: 'Contact Attempted', value: 'Contact Attempted' },
-  { label: 'Contacted', value: 'Contacted' },
-  { label: 'Awaiting Response', value: 'Awaiting Response' },
-  { label: 'Follow-up Required', value: 'Follow-up Required' },
-  { label: 'Interested', value: 'Interested' },
-  { label: 'Qualified', value: 'Qualified' },
-  { label: 'Not Interested', value: 'Not Interested' },
-  { label: 'Closed', value: 'Closed' },
+const LEAD_STATUS_OPTIONS: { label: string; value: string }[] = [
+  { label: 'New Lead', value: 'NEW' },
+  { label: 'Contacted', value: 'CONTACTED' },
+  { label: 'Follow-up Required', value: 'FOLLOW_UP' },
+  { label: 'Qualified', value: 'QUALIFIED' },
+  { label: 'Not Interested', value: 'UNQUALIFIED' },
+  { label: 'Closed', value: 'CLOSED' },
 ]
 
-const QUICK_STATUS_ACTIONS: { label: string; value: LeadStatus }[] = [
-  { label: 'Contact Attempted', value: 'Contact Attempted' },
-  { label: 'Contacted', value: 'Contacted' },
-  { label: 'Qualified', value: 'Qualified' },
+const QUICK_STATUS_ACTIONS: { label: string; value: string }[] = [
+  { label: 'Contacted', value: 'CONTACTED' },
+  { label: 'Follow-up', value: 'FOLLOW_UP' },
+  { label: 'Qualified', value: 'QUALIFIED' },
 ]
 
 export default function CrmLeadDetailScreen() {
   const { id = '' } = useLocalSearchParams<{ id: string }>()
   const { user } = useAuth()
+  const [paymentMessage, setPaymentMessage] = useState(
+    DEFAULT_PAYMENT_REQUEST_MESSAGE,
+  )
+
   const detailQuery = useCrmLeadDetail(id)
   const adminsQuery = useApplicationAdmins()
+  const claimLead = useClaimLead(id)
   const updateStatus = useUpdateLeadStatus(id)
   const addActivity = useAddLeadActivity(id)
   const sendEmail = useSendProspectEmail(id)
   const regenInvite = useRegenerateInvitation(id)
+  const requestPayment = useRequestLeadPayment(id)
   const transferLead = useTransferLead(id)
 
   if (detailQuery.isLoading) {
@@ -77,7 +110,10 @@ export default function CrmLeadDetailScreen() {
             <ScreenHeader title="Lead Detail" showBack />
             <EmptyState
               title="Lead Not Found"
-              description="Unable to load this enquiry record. Check the reference or try again."
+              description={extract_message(
+                detailQuery.error,
+                'Unable to load this enquiry record. Check the reference or try again.',
+              )}
               action={
                 <Button
                   size="sm"
@@ -97,19 +133,50 @@ export default function CrmLeadDetailScreen() {
     )
   }
 
-  const { lead, activities, invitation, transfer } = detailQuery.data
-  const locked = lead.leadStatus === 'Transferred to Application Admin'
+  const { lead, activities, emails, invitation, transfer } = detailQuery.data
+  const locked = isLeadTransferred(lead.leadStatus)
+  const currentStatusCode = toLeadStatusCode(lead.leadStatus)
+  const isUnclaimed = !lead.isClaimed && !lead.assignedRepId
 
-  const handleStatusChange = async (nextStatus: LeadStatus) => {
-    if (!user || nextStatus === lead.leadStatus) return
+  const handleClaim = async () => {
+    try {
+      await claimLead.mutateAsync(
+        user ? { id: user.id, name: user.name } : undefined,
+      )
+      Alert.alert('Lead Claimed', 'You are now the assigned advisor for this lead.')
+    } catch (err) {
+      Alert.alert(
+        'Claim Failed',
+        extract_message(err, 'Unable to claim lead ownership.'),
+      )
+    }
+  }
+
+  const handleStatusChange = async (nextStatusCode: string) => {
+    if (nextStatusCode === currentStatusCode) return
     try {
       await updateStatus.mutateAsync({
-        leadStatus: nextStatus,
-        adminId: user.id,
-        adminName: user.name,
+        leadStatus: nextStatusCode as LeadStatus,
+        adminId: user?.id,
+        adminName: user?.name,
       })
     } catch (err) {
-      Alert.alert('Blocked', err instanceof Error ? err.message : 'Update failed')
+      Alert.alert('Update Failed', extract_message(err, 'Status update failed.'))
+    }
+  }
+
+  const handleRequestPayment = async () => {
+    try {
+      await requestPayment.mutateAsync(paymentMessage)
+      Alert.alert(
+        'Payment Requested',
+        'A processing fee invoice has been issued to the student.',
+      )
+    } catch (err) {
+      Alert.alert(
+        'Payment Request Failed',
+        extract_message(err, 'Unable to issue payment request.'),
+      )
     }
   }
 
@@ -149,7 +216,8 @@ export default function CrmLeadDetailScreen() {
               <View style={styles.infoRow}>
                 <MapPin size={15} color={colors.mutedForeground} />
                 <Text maxFontSizeMultiplier={2} style={styles.infoText}>
-                  {lead.universityName ?? lead.destinationCountry} · {lead.programmeInterest} ({lead.studyLevel}
+                  {lead.universityName ?? lead.destinationCountry} ·{' '}
+                  {lead.programmeInterest} ({lead.studyLevel}
                   {lead.intake ? `, ${lead.intake}` : ''})
                 </Text>
               </View>
@@ -160,6 +228,21 @@ export default function CrmLeadDetailScreen() {
                 </Text>
               </View>
             </View>
+
+            {isUnclaimed && !locked ? (
+              <Button
+                size="sm"
+                variant="accent"
+                fullWidth
+                style={styles.touchBtn}
+                icon={<Hand size={15} color={colors.accentForeground} />}
+                loading={claimLead.isPending}
+                accessibilityLabel="Claim lead ownership"
+                onPress={handleClaim}
+              >
+                Claim Lead Ownership
+              </Button>
+            ) : null}
 
             {lead.message ? (
               <View style={styles.messageBox}>
@@ -179,13 +262,16 @@ export default function CrmLeadDetailScreen() {
                 </Text>
                 <View style={styles.quickRow}>
                   {QUICK_STATUS_ACTIONS.map((opt) => {
-                    const active = lead.leadStatus === opt.value
+                    const active = currentStatusCode === opt.value
                     return (
                       <Pressable
                         key={opt.value}
                         accessibilityRole="button"
                         accessibilityLabel={`Set lead status to ${opt.label}`}
-                        accessibilityState={{ selected: active, disabled: updateStatus.isPending }}
+                        accessibilityState={{
+                          selected: active,
+                          disabled: updateStatus.isPending,
+                        }}
                         disabled={updateStatus.isPending}
                         onPress={() => handleStatusChange(opt.value)}
                         style={({ pressed }) => [
@@ -196,7 +282,10 @@ export default function CrmLeadDetailScreen() {
                       >
                         <Text
                           maxFontSizeMultiplier={2}
-                          style={[styles.statusChipText, active && styles.statusChipTextActive]}
+                          style={[
+                            styles.statusChipText,
+                            active && styles.statusChipTextActive,
+                          ]}
                         >
                           {opt.label}
                         </Text>
@@ -208,9 +297,9 @@ export default function CrmLeadDetailScreen() {
                 <FormField label="All Lead Statuses">
                   <SelectModal
                     title="Lead Status"
-                    value={lead.leadStatus}
+                    value={currentStatusCode}
                     options={LEAD_STATUS_OPTIONS}
-                    onValueChange={(val) => handleStatusChange(val as LeadStatus)}
+                    onValueChange={handleStatusChange}
                   />
                 </FormField>
               </View>
@@ -224,6 +313,9 @@ export default function CrmLeadDetailScreen() {
                   {transfer ? (
                     <Text maxFontSizeMultiplier={2} style={styles.lockedSub}>
                       Assigned to {transfer.toAppAdminName} ({transfer.status})
+                      {transfer.handoverNotes
+                        ? ` · ${transfer.handoverNotes}`
+                        : ''}
                     </Text>
                   ) : null}
                 </View>
@@ -232,22 +324,80 @@ export default function CrmLeadDetailScreen() {
           </CardContent>
         </Card>
 
+        {!locked ? (
+          <Card>
+            <CardHeader>
+              <View style={styles.paymentHeader}>
+                <CardTitle>Application Fee Payment</CardTitle>
+                {lead.payment?.status ? (
+                  <StatusBadge status={lead.payment.status} />
+                ) : null}
+              </View>
+              <CardDescription>
+                Issue or update the student’s processing fee invoice before handover.
+              </CardDescription>
+            </CardHeader>
+            <CardContent style={styles.paymentBody}>
+              {lead.payment ? (
+                <Text maxFontSizeMultiplier={2} style={styles.paymentMeta}>
+                  {lead.payment.reference ? `Ref: ${lead.payment.reference} · ` : ''}
+                  {lead.payment.currency ?? 'NGN'}{' '}
+                  {lead.payment.amount?.toLocaleString() ?? 'Configured fee'}
+                </Text>
+              ) : null}
+              <FormField label="Custom Message to Student">
+                <TextInput
+                  value={paymentMessage}
+                  onChangeText={setPaymentMessage}
+                  multiline
+                  numberOfLines={3}
+                  placeholder={DEFAULT_PAYMENT_REQUEST_MESSAGE}
+                  placeholderTextColor={colors.mutedForeground}
+                  accessibilityLabel="Payment request message to student"
+                  maxFontSizeMultiplier={2}
+                  style={styles.paymentInput}
+                />
+              </FormField>
+              <Button
+                size="sm"
+                variant="outline"
+                fullWidth
+                style={styles.touchBtn}
+                icon={<CreditCard size={15} color={colors.foreground} />}
+                loading={requestPayment.isPending}
+                accessibilityLabel="Request payment from student"
+                onPress={handleRequestPayment}
+              >
+                Request Payment
+              </Button>
+            </CardContent>
+          </Card>
+        ) : null}
+
         <LeadEmailCard
           invitation={invitation}
+          emails={emails}
           isSending={sendEmail.isPending}
           isRegenerating={regenInvite.isPending}
           onSendEmail={async (values) => {
-            if (!user) return
             try {
               const res = await sendEmail.mutateAsync({
                 subject: values.subject,
                 body: values.body,
-                senderId: user.id,
-                senderName: user.name,
+                senderId: user?.id,
+                senderName: user?.name,
               })
-              Alert.alert('Email Sent', `Invitation token ${res.invitation.token} attached.`)
+              Alert.alert(
+                'Email Sent',
+                res.invitation?.token
+                  ? `Invitation token ${res.invitation.token} attached.`
+                  : 'Branded email with registration link sent.',
+              )
             } catch (err) {
-              Alert.alert('Send Failed', err instanceof Error ? err.message : 'Unable to send email')
+              Alert.alert(
+                'Send Failed',
+                extract_message(err, 'Unable to send email.'),
+              )
             }
           }}
           onRegenerate={async () => {
@@ -255,27 +405,35 @@ export default function CrmLeadDetailScreen() {
               const inv = await regenInvite.mutateAsync()
               Alert.alert('Regenerated', `New token: ${inv.token}`)
             } catch (err) {
-              Alert.alert('Error', err instanceof Error ? err.message : 'Unable to regenerate link')
+              Alert.alert(
+                'Error',
+                extract_message(err, 'Unable to regenerate link.'),
+              )
             }
           }}
         />
 
-        {!locked && lead.leadStatus === 'Qualified' ? (
+        {!locked && isLeadQualified(currentStatusCode) ? (
           <LeadTransferCard
             admins={adminsQuery.data ?? []}
             isPending={transferLead.isPending}
             onTransfer={async (values) => {
-              if (!user) return
               try {
                 await transferLead.mutateAsync({
                   toAppAdminId: values.toAppAdminId,
                   handoverNotes: values.handoverNotes.trim(),
-                  fromRepId: user.id,
-                  fromRepName: user.name,
+                  fromRepId: user?.id,
+                  fromRepName: user?.name,
                 })
-                Alert.alert('Transferred', 'Prospect handover sent to Application Admin.')
+                Alert.alert(
+                  'Transferred',
+                  'Prospect handover sent to Application Admin.',
+                )
               } catch (err) {
-                Alert.alert('Transfer Failed', err instanceof Error ? err.message : 'Unable to transfer lead')
+                Alert.alert(
+                  'Transfer Failed',
+                  extract_message(err, 'Unable to transfer lead.'),
+                )
               }
             }}
           />
@@ -283,19 +441,24 @@ export default function CrmLeadDetailScreen() {
 
         <LeadActivityCard
           activities={activities}
+          studentName={lead.fullName}
+          locked={locked}
           isPending={addActivity.isPending}
           onAddActivity={async (values) => {
-            if (!user) return
             try {
               await addActivity.mutateAsync({
                 type: values.type,
                 notes: values.notes.trim(),
-                isInternal: true,
-                adminId: user.id,
-                adminName: user.name,
+                isInternal: values.isInternal,
+                attachments: values.attachments,
+                adminId: user?.id,
+                adminName: user?.name,
               })
             } catch (err) {
-              Alert.alert('Error', err instanceof Error ? err.message : 'Unable to log activity')
+              Alert.alert(
+                'Error',
+                extract_message(err, 'Unable to log activity.'),
+              )
             }
           }}
         />
@@ -406,6 +569,33 @@ const styles = StyleSheet.create({
   lockedSub: {
     fontSize: 12.5,
     color: colors.foreground,
+  },
+  paymentHeader: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  paymentBody: {
+    gap: 10,
+  },
+  paymentMeta: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: colors.mutedForeground,
+  },
+  paymentInput: {
+    minHeight: 76,
+    borderWidth: 1,
+    borderColor: colors.input,
+    borderRadius: radii.lg,
+    backgroundColor: colors.card,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13.5,
+    color: colors.foreground,
+    textAlignVertical: 'top',
   },
   touchBtn: {
     minHeight: MIN_TAP,

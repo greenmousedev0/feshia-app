@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -14,7 +15,7 @@ const MIN_TAP = Platform.OS === 'android' ? 48 : 44
 
 const transferSchema = z.object({
   toAppAdminId: z.string().min(1, 'Select an Application Admin'),
-  handoverNotes: z.string().min(10, 'Enter mandatory handover notes (min 10 characters)'),
+  handoverNotes: z.string().trim().min(10, 'Enter mandatory handover notes (min 10 characters)'),
 })
 
 export type LeadTransferValues = z.infer<typeof transferSchema>
@@ -31,10 +32,18 @@ export function LeadTransferCard({
   const form = useForm<LeadTransferValues>({
     resolver: zodResolver(transferSchema),
     defaultValues: {
-      toAppAdminId: admins[0]?.id ?? 'usr-app-1',
+      toAppAdminId: admins[0]?.id ?? '',
       handoverNotes: '',
     },
   })
+
+  const selectedAdminId = form.watch('toAppAdminId')
+
+  useEffect(() => {
+    if (!selectedAdminId && admins.length > 0 && admins[0]?.id) {
+      form.setValue('toAppAdminId', admins[0].id, { shouldValidate: true })
+    }
+  }, [admins, selectedAdminId, form])
 
   return (
     <Card>
@@ -48,7 +57,7 @@ export function LeadTransferCard({
         <View style={styles.noticeBox}>
           <Info size={15} color={colors.info} />
           <Text maxFontSizeMultiplier={2} style={styles.noticeText}>
-            Transferring sends an ownership request to the selected Application Admin and locks CRM status edits.
+            Transferring sends an ownership request to the selected Application Admin. Ownership moves once accepted.
           </Text>
         </View>
 

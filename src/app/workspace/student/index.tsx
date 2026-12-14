@@ -149,6 +149,14 @@ export default function StudentDashboardScreen() {
                 >
                   Write Blog
                 </Button>
+                <Button
+                  variant="outline"
+                  style={[styles.flexBtn, styles.touchBtn]}
+                  accessibilityLabel="View and pay application fees"
+                  onPress={() => router.push('/workspace/student/payments')}
+                >
+                  Payments
+                </Button>
               </View>
 
               <Card>

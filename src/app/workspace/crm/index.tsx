@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useRouter } from 'expo-router'
-import { ChevronRight, Search, X } from 'lucide-react-native'
+import { CalendarDays, ChevronLeft, ChevronRight, Search, UserCheck, X } from 'lucide-react-native'
 import {
   FlatList,
   Platform,
@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { extract_message } from '@/api/client'
 import { useCrmLeads, useCrmStats } from '@/api/crmApi'
 import type { EnquirySource } from '@/api/types'
 import { RoleGuard } from '@/components/shared/RoleGuard'
@@ -28,16 +29,29 @@ const MIN_TAP = Platform.OS === 'android' ? 48 : 44
 
 const STATUS_OPTIONS = [
   { label: 'All', value: 'ALL' },
-  { label: 'New Lead', value: 'New Lead' },
-  { label: 'Contact Attempted', value: 'Contact Attempted' },
-  { label: 'Contacted', value: 'Contacted' },
-  { label: 'Qualified', value: 'Qualified' },
-  { label: 'Transferred', value: 'Transferred to Application Admin' },
+  { label: 'New Lead', value: 'NEW' },
+  { label: 'Contacted', value: 'CONTACTED' },
+  { label: 'Follow-up', value: 'FOLLOW_UP' },
+  { label: 'Qualified', value: 'QUALIFIED' },
+  { label: 'Transferred', value: 'TRANSFERRED' },
+  { label: 'Not Interested', value: 'UNQUALIFIED' },
+  { label: 'Closed', value: 'CLOSED' },
 ]
 
-function formatSourceLabel(source: EnquirySource): string {
+const SOURCE_OPTIONS = [
+  { label: 'All Sources', value: 'ALL' },
+  { label: 'University', value: 'UNIVERSITY_KNOW_MORE' },
+  { label: 'Consultant', value: 'TALK_TO_CONSULTANT' },
+  { label: 'AI Search', value: 'AI_SEARCH' },
+  { label: 'AI Chatbot', value: 'AI_CHATBOT' },
+  { label: 'Contact Us', value: 'CONTACT_US' },
+  { label: 'Destination', value: 'DESTINATION_PAGE' },
+]
+
+function formatSourceLabel(source: EnquirySource | string): string {
   switch (source) {
     case 'UNIVERSITY_KNOW_MORE':
+    case 'UNIVERSITY_PAGE':
       return 'University'
     case 'TALK_TO_CONSULTANT':
       return 'Consultant'
@@ -47,8 +61,12 @@ function formatSourceLabel(source: EnquirySource): string {
       return 'AI Chatbot'
     case 'CONTACT_US':
       return 'Contact Us'
+    case 'WEBSITE':
+      return 'Website'
     case 'DESTINATION_PAGE':
       return 'Destination'
+    default:
+      return source.replace(/_/g, ' ')
   }
 }
 
@@ -56,15 +74,21 @@ export default function CrmDashboardScreen() {
   const router = useRouter()
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('ALL')
-  const statsQuery = useCrmStats()
-  const leadsQuery = useCrmLeads({ search, status })
+  const [source, setSource] = useState('ALL')
+  const [page, setPage] = useState(1)
 
-  const hasFilters = search.trim().length > 0 || status !== 'ALL'
-  const leads = leadsQuery.data ?? []
+  const statsQuery = useCrmStats()
+  const leadsQuery = useCrmLeads({ search, status, source, page, limit: 20 })
+
+  const hasFilters = search.trim().length > 0 || status !== 'ALL' || source !== 'ALL'
+  const leads = leadsQuery.data?.items ?? []
+  const meta = leadsQuery.data?.meta
 
   const resetFilters = () => {
     setSearch('')
     setStatus('ALL')
+    setSource('ALL')
+    setPage(1)
   }
 
   return (
@@ -77,6 +101,18 @@ export default function CrmDashboardScreen() {
             showBack
           />
 
+          <Button
+            size="sm"
+            variant="outline"
+            fullWidth
+            style={styles.touchBtn}
+            icon={<CalendarDays size={16} color={colors.foreground} />}
+            accessibilityLabel="Manage CRM appointments and availability"
+            onPress={() => router.push('/workspace/crm/appointments')}
+          >
+            Appointments & Availability
+          </Button>
+
           {statsQuery.data ? (
             <View style={styles.summaryStrip}>
               <View style={styles.summaryTile}>
@@ -84,7 +120,7 @@ export default function CrmDashboardScreen() {
                   {statsQuery.data.total}
                 </Text>
                 <Text maxFontSizeMultiplier={2} style={styles.summaryLabel}>
-                  Total Leads
+                  Total
                 </Text>
               </View>
               <View style={styles.summaryTile}>
@@ -97,10 +133,26 @@ export default function CrmDashboardScreen() {
               </View>
               <View style={styles.summaryTile}>
                 <Text maxFontSizeMultiplier={2} style={styles.summaryValue}>
+                  {statsQuery.data.contacted}
+                </Text>
+                <Text maxFontSizeMultiplier={2} style={styles.summaryLabel}>
+                  Contacted
+                </Text>
+              </View>
+              <View style={styles.summaryTile}>
+                <Text maxFontSizeMultiplier={2} style={styles.summaryValue}>
                   {statsQuery.data.qualified}
                 </Text>
                 <Text maxFontSizeMultiplier={2} style={styles.summaryLabel}>
                   Qualified
+                </Text>
+              </View>
+              <View style={styles.summaryTile}>
+                <Text maxFontSizeMultiplier={2} style={styles.summaryValue}>
+                  {statsQuery.data.transferred}
+                </Text>
+                <Text maxFontSizeMultiplier={2} style={styles.summaryLabel}>
+                  Transferred
                 </Text>
               </View>
               <View style={styles.summaryTile}>
@@ -119,7 +171,10 @@ export default function CrmDashboardScreen() {
               <Search size={17} color={colors.mutedForeground} />
               <TextInput
                 value={search}
-                onChangeText={setSearch}
+                onChangeText={(text) => {
+                  setSearch(text)
+                  setPage(1)
+                }}
                 returnKeyType="search"
                 placeholder="Search name, email, phone, reference..."
                 placeholderTextColor={colors.mutedForeground}
@@ -132,7 +187,10 @@ export default function CrmDashboardScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Clear search"
-                  onPress={() => setSearch('')}
+                  onPress={() => {
+                    setSearch('')
+                    setPage(1)
+                  }}
                   style={({ pressed }) => [styles.clearBtn, pressed && styles.pressed]}
                   hitSlop={4}
                 >
@@ -152,9 +210,12 @@ export default function CrmDashboardScreen() {
                   <Pressable
                     key={opt.value}
                     accessibilityRole="button"
-                    accessibilityLabel={`Filter by ${opt.label}`}
+                    accessibilityLabel={`Filter by status ${opt.label}`}
                     accessibilityState={{ selected: active }}
-                    onPress={() => setStatus(opt.value)}
+                    onPress={() => {
+                      setStatus(opt.value)
+                      setPage(1)
+                    }}
                     style={({ pressed }) => [
                       styles.filterChip,
                       active && styles.filterChipActive,
@@ -172,10 +233,48 @@ export default function CrmDashboardScreen() {
               })}
             </ScrollView>
 
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chipRail}
+            >
+              {SOURCE_OPTIONS.map((opt) => {
+                const active = source === opt.value
+                return (
+                  <Pressable
+                    key={opt.value}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Filter by source ${opt.label}`}
+                    accessibilityState={{ selected: active }}
+                    onPress={() => {
+                      setSource(opt.value)
+                      setPage(1)
+                    }}
+                    style={({ pressed }) => [
+                      styles.sourceChip,
+                      active && styles.sourceChipActive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text
+                      maxFontSizeMultiplier={2}
+                      style={[styles.sourceChipText, active && styles.sourceChipTextActive]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                )
+              })}
+            </ScrollView>
+
             {!leadsQuery.isLoading && !leadsQuery.isError ? (
               <View style={styles.resultsBar}>
                 <Text maxFontSizeMultiplier={2} style={styles.resultsText}>
-                  {leads.length} {leads.length === 1 ? 'lead' : 'leads'}
+                  {meta?.total ?? leads.length}{' '}
+                  {(meta?.total ?? leads.length) === 1 ? 'lead' : 'leads'}
+                  {meta && meta.totalPages > 1
+                    ? ` · Page ${meta.page} of ${meta.totalPages}`
+                    : ''}
                   {hasFilters ? ' matching filters' : ''}
                 </Text>
                 {hasFilters ? (
@@ -200,7 +299,10 @@ export default function CrmDashboardScreen() {
             <View style={styles.stateWrap}>
               <EmptyState
                 title="Unable to Load Leads"
-                description="Could not retrieve the CRM queue. Check your connection and try again."
+                description={extract_message(
+                  leadsQuery.error,
+                  'Could not retrieve the CRM queue. Check your connection and try again.',
+                )}
                 action={
                   <Button
                     size="sm"
@@ -238,7 +340,7 @@ export default function CrmDashboardScreen() {
                   title="No Matching Leads"
                   description={
                     hasFilters
-                      ? 'No enquiries match your current search or status filter.'
+                      ? 'No enquiries match your current search or filter selection.'
                       : 'Incoming student enquiries will appear here for qualification.'
                   }
                   action={
@@ -256,6 +358,37 @@ export default function CrmDashboardScreen() {
                     ) : undefined
                   }
                 />
+              }
+              ListFooterComponent={
+                meta && meta.totalPages > 1 ? (
+                  <View style={styles.paginationRow}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      style={styles.pageBtn}
+                      disabled={page <= 1}
+                      icon={<ChevronLeft size={16} color={colors.foreground} />}
+                      accessibilityLabel="Previous leads page"
+                      onPress={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      Previous
+                    </Button>
+                    <Text maxFontSizeMultiplier={2} style={styles.pageInfo}>
+                      Page {meta.page} / {meta.totalPages}
+                    </Text>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      style={styles.pageBtn}
+                      disabled={page >= meta.totalPages}
+                      icon={<ChevronRight size={16} color={colors.foreground} />}
+                      accessibilityLabel="Next leads page"
+                      onPress={() => setPage((p) => Math.min(meta.totalPages, p + 1))}
+                    >
+                      Next
+                    </Button>
+                  </View>
+                ) : undefined
               }
               renderItem={({ item }) => (
                 <Pressable
@@ -283,6 +416,13 @@ export default function CrmDashboardScreen() {
                         </Text>
                       </View>
 
+                      <View style={styles.assigneeRow}>
+                        <UserCheck size={13} color={colors.mutedForeground} />
+                        <Text maxFontSizeMultiplier={2} style={styles.assigneeText}>
+                          {item.assignedRepName ?? 'Unassigned'}
+                        </Text>
+                      </View>
+
                       <View style={styles.bottomRow}>
                         <StatusBadge status={item.registrationStatus} />
                         <Text maxFontSizeMultiplier={2} style={styles.sourceText}>
@@ -303,25 +443,25 @@ export default function CrmDashboardScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  container: { flex: 1, paddingHorizontal: 20, paddingTop: 12, gap: 12 },
+  container: { flex: 1, paddingHorizontal: 20, paddingTop: 12, gap: 10 },
   summaryStrip: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
   summaryTile: {
-    flex: 1,
-    minWidth: '22%',
+    flexBasis: '31%',
+    flexGrow: 1,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radii.lg,
     paddingHorizontal: 10,
-    paddingVertical: 10,
+    paddingVertical: 8,
     gap: 2,
   },
   summaryValue: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '800',
     color: colors.foreground,
     fontVariant: ['tabular-nums'],
@@ -331,7 +471,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.mutedForeground,
   },
-  filterBlock: { gap: 10 },
+  filterBlock: { gap: 8 },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -385,6 +525,30 @@ const styles = StyleSheet.create({
   filterChipTextActive: {
     fontWeight: '700',
     color: colors.secondaryForeground,
+  },
+  sourceChip: {
+    minHeight: MIN_TAP,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.muted,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sourceChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  sourceChipText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: colors.mutedForeground,
+  },
+  sourceChipTextActive: {
+    color: colors.primaryForeground,
+    fontWeight: '700',
   },
   resultsBar: {
     flexDirection: 'row',
@@ -451,6 +615,16 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: colors.mutedForeground,
   },
+  assigneeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  assigneeText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: colors.mutedForeground,
+  },
   bottomRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -461,6 +635,21 @@ const styles = StyleSheet.create({
   },
   sourceText: {
     fontSize: 12,
+    fontWeight: '600',
+    color: colors.mutedForeground,
+  },
+  paginationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingTop: 6,
+  },
+  pageBtn: {
+    minHeight: MIN_TAP,
+  },
+  pageInfo: {
+    fontSize: 13,
     fontWeight: '600',
     color: colors.mutedForeground,
   },

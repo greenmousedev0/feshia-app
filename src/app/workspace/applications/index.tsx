@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useRouter } from 'expo-router'
-import { ChevronRight, Search, X } from 'lucide-react-native'
+import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react-native'
 import {
   Alert,
   Platform,
@@ -18,6 +18,7 @@ import {
   useApplicationsList,
   useApplicationsStats,
 } from '@/api/applicationsApi'
+import { extract_message } from '@/api/client'
 import type { ApplicationProcessingStatus } from '@/api/types'
 import { RoleGuard } from '@/components/shared/RoleGuard'
 import { Badge } from '@/components/ui/Badge'
@@ -80,17 +81,35 @@ export default function ApplicationsDashboardScreen() {
   const { user } = useAuth()
   const [search, setSearch] = useState('')
   const [stageFilter, setStageFilter] = useState('ALL')
+  const [page, setPage] = useState(1)
   const statsQuery = useApplicationsStats()
-  const listQuery = useApplicationsList({ search, status: stageFilter })
+  const listQuery = useApplicationsList({
+    search,
+    status: stageFilter,
+    page,
+    limit: 20,
+  })
   const acceptMutation = useAcceptHandover()
 
   const hasFilters = search.trim().length > 0 || stageFilter !== 'ALL'
   const pendingTransfers = listQuery.data?.pendingTransfers ?? []
   const records = listQuery.data?.records ?? []
+  const meta = listQuery.data?.meta
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value)
+    setPage(1)
+  }
+
+  const handleStageFilterChange = (value: string) => {
+    setStageFilter(value)
+    setPage(1)
+  }
 
   const resetFilters = () => {
     setSearch('')
     setStageFilter('ALL')
+    setPage(1)
   }
 
   return (
@@ -158,7 +177,7 @@ export default function ApplicationsDashboardScreen() {
               <Search size={17} color={colors.mutedForeground} />
               <TextInput
                 value={search}
-                onChangeText={setSearch}
+                onChangeText={handleSearchChange}
                 returnKeyType="search"
                 placeholder="Search student, reference, or university..."
                 placeholderTextColor={colors.mutedForeground}
@@ -171,7 +190,7 @@ export default function ApplicationsDashboardScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Clear search"
-                  onPress={() => setSearch('')}
+                  onPress={() => handleSearchChange('')}
                   style={({ pressed }) => [styles.clearBtn, pressed && styles.pressed]}
                   hitSlop={4}
                 >
@@ -193,7 +212,7 @@ export default function ApplicationsDashboardScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Filter applications by ${opt.label}`}
                     accessibilityState={{ selected: active }}
-                    onPress={() => setStageFilter(opt.value)}
+                    onPress={() => handleStageFilterChange(opt.value)}
                     style={({ pressed }) => [
                       styles.filterChip,
                       active && styles.filterChipActive,
@@ -217,7 +236,10 @@ export default function ApplicationsDashboardScreen() {
           ) : listQuery.isError ? (
             <EmptyState
               title="Unable to Load Applications"
-              description="Could not retrieve handovers and application records. Try again."
+              description={extract_message(
+                listQuery.error,
+                'Could not retrieve handovers and application records. Try again.',
+              )}
               action={
                 <Button
                   size="sm"
@@ -260,9 +282,11 @@ export default function ApplicationsDashboardScreen() {
                           <Text maxFontSizeMultiplier={2} style={styles.sub}>
                             {enquiry.universityName ?? enquiry.destinationCountry} · {enquiry.programmeInterest}
                           </Text>
-                          <Text maxFontSizeMultiplier={2} style={styles.notes}>
-                            {transfer.handoverNotes}
-                          </Text>
+                          {transfer.handoverNotes ? (
+                            <Text maxFontSizeMultiplier={2} style={styles.notes}>
+                              {transfer.handoverNotes}
+                            </Text>
+                          ) : null}
                           <Button
                             size="sm"
                             variant="accent"
@@ -272,18 +296,17 @@ export default function ApplicationsDashboardScreen() {
                             disabled={acceptMutation.isPending}
                             accessibilityLabel={`Accept ownership for ${enquiry.fullName}`}
                             onPress={async () => {
-                              if (!user) return
                               try {
                                 await acceptMutation.mutateAsync({
                                   transferId: transfer.id,
-                                  adminId: user.id,
-                                  adminName: user.name,
+                                  adminId: user?.id,
+                                  adminName: user?.name,
                                 })
                                 Alert.alert('Accepted', `Ownership accepted for ${enquiry.fullName}.`)
                               } catch (err) {
                                 Alert.alert(
                                   'Error',
-                                  err instanceof Error ? err.message : 'Unable to accept handover',
+                                  extract_message(err, 'Unable to accept handover'),
                                 )
                               }
                             }}
@@ -299,7 +322,9 @@ export default function ApplicationsDashboardScreen() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle>Active Application Records ({records.length})</CardTitle>
+                  <CardTitle>
+                    Active Application Records ({meta?.total ?? records.length})
+                  </CardTitle>
                 </CardHeader>
                 <CardContent style={styles.list}>
                   {records.length === 0 ? (
@@ -326,61 +351,93 @@ export default function ApplicationsDashboardScreen() {
                       ) : null}
                     </View>
                   ) : (
-                    records.map(({ application, enquiry }) => {
-                      const progress = getStageProgress(application.processingStatus)
-                      return (
-                        <Pressable
-                          key={application.id}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Open application for ${enquiry.fullName}, ${enquiry.referenceNumber}, stage ${application.processingStatus}`}
-                          style={({ pressed }) => [styles.recordBox, pressed && styles.pressed]}
-                          onPress={() => router.push(`/workspace/applications/${application.id}`)}
-                        >
-                          <View style={styles.topRow}>
-                            <View style={styles.topBadges}>
-                              <Badge variant="outline">{enquiry.referenceNumber}</Badge>
-                              <StatusBadge status={application.processingStatus} />
+                    <>
+                      {records.map(({ application, enquiry }) => {
+                        const progress = getStageProgress(application.processingStatus)
+                        return (
+                          <Pressable
+                            key={application.id}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Open application for ${enquiry.fullName}, ${enquiry.referenceNumber}, stage ${application.processingStatus}`}
+                            style={({ pressed }) => [styles.recordBox, pressed && styles.pressed]}
+                            onPress={() => router.push(`/workspace/applications/${application.id}`)}
+                          >
+                            <View style={styles.topRow}>
+                              <View style={styles.topBadges}>
+                                <Badge variant="outline">{enquiry.referenceNumber}</Badge>
+                                <StatusBadge status={application.processingStatus} />
+                              </View>
+                              <ChevronRight size={16} color={colors.mutedForeground} />
                             </View>
-                            <ChevronRight size={16} color={colors.mutedForeground} />
-                          </View>
 
-                          <View style={styles.identityBlock}>
-                            <Text maxFontSizeMultiplier={2} style={styles.name}>
-                              {enquiry.fullName}
-                            </Text>
-                            <Text maxFontSizeMultiplier={2} style={styles.sub}>
-                              {enquiry.universityName ?? enquiry.destinationCountry} · {enquiry.programmeInterest}
-                            </Text>
-                          </View>
-
-                          <View style={styles.progressWrap}>
-                            <View style={styles.progressMeta}>
-                              <Text maxFontSizeMultiplier={2} style={styles.stageLabel}>
-                                {progress.label}
+                            <View style={styles.identityBlock}>
+                              <Text maxFontSizeMultiplier={2} style={styles.name}>
+                                {enquiry.fullName}
                               </Text>
-                              <Text maxFontSizeMultiplier={2} style={styles.updatedText}>
-                                Updated {formatDate(application.updatedAt)}
+                              <Text maxFontSizeMultiplier={2} style={styles.sub}>
+                                {enquiry.universityName ?? enquiry.destinationCountry} · {enquiry.programmeInterest}
                               </Text>
                             </View>
-                            <View style={styles.progressTrack}>
-                              <View
-                                style={[
-                                  styles.progressFill,
-                                  {
-                                    width: `${Math.round(progress.ratio * 100)}%`,
-                                    backgroundColor: progress.isComplete
-                                      ? colors.success
-                                      : progress.isOutcome
-                                        ? colors.mutedForeground
-                                        : colors.accent,
-                                  },
-                                ]}
-                              />
+
+                            <View style={styles.progressWrap}>
+                              <View style={styles.progressMeta}>
+                                <Text maxFontSizeMultiplier={2} style={styles.stageLabel}>
+                                  {progress.label}
+                                </Text>
+                                <Text maxFontSizeMultiplier={2} style={styles.updatedText}>
+                                  Updated {formatDate(application.updatedAt)}
+                                </Text>
+                              </View>
+                              <View style={styles.progressTrack}>
+                                <View
+                                  style={[
+                                    styles.progressFill,
+                                    {
+                                      width: `${Math.round(progress.ratio * 100)}%`,
+                                      backgroundColor: progress.isComplete
+                                        ? colors.success
+                                        : progress.isOutcome
+                                          ? colors.mutedForeground
+                                          : colors.accent,
+                                    },
+                                  ]}
+                                />
+                              </View>
                             </View>
-                          </View>
-                        </Pressable>
-                      )
-                    })
+                          </Pressable>
+                        )
+                      })}
+
+                      {meta && meta.totalPages > 1 ? (
+                        <View style={styles.paginationRow}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            style={styles.pageBtn}
+                            icon={<ChevronLeft size={15} color={colors.foreground} />}
+                            disabled={page <= 1 || listQuery.isFetching}
+                            accessibilityLabel="Previous applications page"
+                            onPress={() => setPage((p) => Math.max(1, p - 1))}
+                          >
+                            Previous
+                          </Button>
+                          <Text maxFontSizeMultiplier={2} style={styles.pageLabel}>
+                            Page {meta.page} of {meta.totalPages}
+                          </Text>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            style={styles.pageBtn}
+                            icon={<ChevronRight size={15} color={colors.foreground} />}
+                            disabled={page >= meta.totalPages || listQuery.isFetching}
+                            accessibilityLabel="Next applications page"
+                            onPress={() => setPage((p) => Math.min(meta.totalPages, p + 1))}
+                          >
+                            Next
+                          </Button>
+                        </View>
+                      ) : null}
+                    </>
                   )}
                 </CardContent>
               </Card>
@@ -565,6 +622,23 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18.5,
     color: colors.mutedForeground,
+  },
+  paginationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingTop: 6,
+  },
+  pageBtn: {
+    minHeight: MIN_TAP,
+    minWidth: 96,
+  },
+  pageLabel: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: colors.mutedForeground,
+    fontVariant: ['tabular-nums'],
   },
   touchBtn: {
     minHeight: MIN_TAP,

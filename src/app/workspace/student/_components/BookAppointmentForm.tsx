@@ -1,3 +1,4 @@
+import { useEffect, useMemo } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -8,7 +9,7 @@ import { FormTextArea } from '@/components/forms/FormTextArea'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { FormField } from '@/components/ui/FormField'
-import { formatDateTime } from '@/lib/utils'
+import { formatDate, formatDateTime } from '@/lib/utils'
 import { colors, radii } from '@/theme/tokens'
 
 const MIN_TAP = Platform.OS === 'android' ? 48 : 44
@@ -20,6 +21,7 @@ const appointmentSchema = z.object({
     'Visa Guidance',
     'University Selection',
   ]),
+  locationType: z.enum(['VIRTUAL', 'PHYSICAL']),
   scheduledAt: z.string().min(1, 'Please select an available time slot'),
   notes: z.string().optional(),
 })
@@ -33,7 +35,28 @@ const APPOINTMENT_TYPES: { label: string; value: Appointment['type'] }[] = [
   { label: 'University Selection', value: 'University Selection' },
 ]
 
+const LOCATION_TYPES: { label: string; value: 'VIRTUAL' | 'PHYSICAL' }[] = [
+  { label: 'Virtual (Online Meeting)', value: 'VIRTUAL' },
+  { label: 'Physical (In-Person Office)', value: 'PHYSICAL' },
+]
+
+function buildUpcomingDates(days = 7): { isoDate: string; label: string }[] {
+  const result: { isoDate: string; label: string }[] = []
+  const now = Date.now()
+  for (let i = 1; i <= days; i++) {
+    const d = new Date(now + i * 24 * 60 * 60 * 1000)
+    const isoDate = d.toISOString().slice(0, 10)
+    result.push({
+      isoDate,
+      label: i === 1 ? `Tomorrow (${formatDate(isoDate)})` : formatDate(isoDate),
+    })
+  }
+  return result
+}
+
 export function BookAppointmentForm({
+  selectedDate,
+  onDateChange,
   slots,
   isPending,
   isSlotsLoading = false,
@@ -41,6 +64,8 @@ export function BookAppointmentForm({
   onRetrySlots,
   onSubmit,
 }: {
+  selectedDate: string
+  onDateChange: (date: string) => void
   slots: { iso: string; available: boolean }[]
   isPending: boolean
   isSlotsLoading?: boolean
@@ -48,18 +73,30 @@ export function BookAppointmentForm({
   onRetrySlots?: () => void
   onSubmit: (values: AppointmentFormValues) => Promise<void>
 }) {
+  const dateOptions = useMemo(() => buildUpcomingDates(7), [])
+
   const form = useForm<AppointmentFormValues>({
     resolver: zodResolver(appointmentSchema),
     defaultValues: {
       type: 'Initial Consultation',
+      locationType: 'VIRTUAL',
       scheduledAt: '',
       notes: '',
     },
   })
 
+  useEffect(() => {
+    form.setValue('scheduledAt', '')
+  }, [selectedDate, form])
+
   const handleBook = async (values: AppointmentFormValues) => {
     await onSubmit(values)
-    form.reset({ type: 'Initial Consultation', scheduledAt: '', notes: '' })
+    form.reset({
+      type: 'Initial Consultation',
+      locationType: 'VIRTUAL',
+      scheduledAt: '',
+      notes: '',
+    })
   }
 
   return (
@@ -75,6 +112,43 @@ export function BookAppointmentForm({
           required
           options={APPOINTMENT_TYPES}
         />
+
+        <FormSelect
+          control={form.control}
+          name="locationType"
+          label="Session Format"
+          required
+          options={LOCATION_TYPES}
+        />
+
+        <FormField label="Preferred Date" required>
+          <View style={styles.slotsGrid}>
+            {dateOptions.map((item) => {
+              const active = selectedDate === item.isoDate
+              return (
+                <Pressable
+                  key={item.isoDate}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`Select date ${item.label}`}
+                  style={({ pressed }) => [
+                    styles.slotChip,
+                    active && styles.slotActive,
+                    pressed && styles.pressed,
+                  ]}
+                  onPress={() => onDateChange(item.isoDate)}
+                >
+                  <Text
+                    maxFontSizeMultiplier={2}
+                    style={[styles.slotText, active && styles.slotTextActive]}
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
+              )
+            })}
+          </View>
+        </FormField>
 
         <Controller
           control={form.control}
@@ -108,7 +182,7 @@ export function BookAppointmentForm({
                 </View>
               ) : slots.length === 0 ? (
                 <Text maxFontSizeMultiplier={2} style={styles.slotStatusText}>
-                  No consultation slots are currently open. Please check back soon.
+                  No consultation slots are open for {formatDate(selectedDate)}. Try another date.
                 </Text>
               ) : (
                 <View style={styles.slotsGrid}>
