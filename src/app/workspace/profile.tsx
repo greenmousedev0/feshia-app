@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useRouter } from 'expo-router'
 import { Alert, Platform, StyleSheet, Text, View } from 'react-native'
+import { extract_message } from '@/api/client'
 import { useUpdateAccountProfile } from '@/api/notificationsApi'
 import { useStudentProfile, useUpdateStudentProfile } from '@/api/studentApi'
 import type { UserRole } from '@/api/types'
@@ -19,13 +20,54 @@ import { colors, radii } from '@/theme/tokens'
 
 const MIN_TAP = Platform.OS === 'android' ? 48 : 44
 
-const profileSchema = z.object({
-  name: z.string().min(2, 'Name is required'),
-  email: z.string().email(),
-  phone: z.string().min(6, 'Phone number is required'),
-  educationLevel: z.string().optional(),
-  studyInterest: z.string().optional(),
-})
+const profileSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Name is required'),
+    email: z.string().email(),
+    phone: z
+      .string()
+      .trim()
+      .refine(
+        (val) => val.length === 0 || val.length >= 6,
+        'Phone number must be at least 6 characters',
+      ),
+    educationLevel: z.string().optional(),
+    studyInterest: z.string().optional(),
+    currentPassword: z.string().optional(),
+    newPassword: z.string().optional(),
+    confirmPassword: z.string().optional(),
+  })
+  .superRefine((values, ctx) => {
+    const current = values.currentPassword?.trim() ?? ''
+    const next = values.newPassword?.trim() ?? ''
+    const confirm = values.confirmPassword?.trim() ?? ''
+    const wantsPasswordChange =
+      current.length > 0 || next.length > 0 || confirm.length > 0
+
+    if (!wantsPasswordChange) return
+
+    if (current.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['currentPassword'],
+        message: 'Enter your current password to set a new one.',
+      })
+    }
+    if (next.length < 8) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['newPassword'],
+        message: 'New password must be at least 8 characters.',
+      })
+    }
+    if (confirm !== next) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['confirmPassword'],
+        message: 'Passwords do not match.',
+      })
+    }
+  })
 
 type ProfileValues = z.infer<typeof profileSchema>
 
@@ -53,7 +95,7 @@ function getInitials(name: string): string {
 
 export default function WorkspaceProfileScreen() {
   const router = useRouter()
-  const { user, login } = useAuth()
+  const { user, setSession } = useAuth()
   const isStudent = user?.role === 'REGISTERED_STUDENT'
   const accountMutation = useUpdateAccountProfile()
   const studentProfileQuery = useStudentProfile(isStudent ? user.id : '')
@@ -67,6 +109,9 @@ export default function WorkspaceProfileScreen() {
       phone: user?.phone ?? '',
       educationLevel: '',
       studyInterest: '',
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: '',
     },
   })
 
@@ -75,9 +120,12 @@ export default function WorkspaceProfileScreen() {
       form.reset({
         name: user.name,
         email: user.email,
-        phone: user.phone,
+        phone: user.phone ?? '',
         educationLevel: studentProfileQuery.data?.profile?.educationLevel ?? '',
         studyInterest: studentProfileQuery.data?.profile?.studyInterest ?? '',
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
       })
     }
   }, [user, studentProfileQuery.data, form])
@@ -85,11 +133,21 @@ export default function WorkspaceProfileScreen() {
   const onSave = async (values: ProfileValues) => {
     if (!user) return
     try {
+      const trimmedCurrentPassword = values.currentPassword?.trim() ?? ''
+      const trimmedNewPassword = values.newPassword?.trim() ?? ''
+
       const updated = await accountMutation.mutateAsync({
         userId: user.id,
         name: values.name.trim(),
         phone: values.phone.trim(),
+        ...(trimmedCurrentPassword.length > 0 && trimmedNewPassword.length > 0
+          ? {
+              currentPassword: trimmedCurrentPassword,
+              newPassword: trimmedNewPassword,
+            }
+          : {}),
       })
+
       if (isStudent) {
         await studentMutation.mutateAsync({
           name: values.name.trim(),
@@ -98,10 +156,14 @@ export default function WorkspaceProfileScreen() {
           studyInterest: values.studyInterest?.trim() ?? '',
         })
       }
-      login(updated)
+
+      await setSession(updated)
+      form.setValue('currentPassword', '')
+      form.setValue('newPassword', '')
+      form.setValue('confirmPassword', '')
       Alert.alert('Saved', 'Your profile details have been updated.')
     } catch (err) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Could not update profile')
+      Alert.alert('Error', extract_message(err, 'Could not update profile'))
     }
   }
 
@@ -190,8 +252,8 @@ export default function WorkspaceProfileScreen() {
                 control={form.control}
                 name="phone"
                 label="Phone Number"
-                required
                 keyboardType="phone-pad"
+                placeholder="+234 800 000 0000"
               />
 
               {isStudent ? (
@@ -210,6 +272,41 @@ export default function WorkspaceProfileScreen() {
                   />
                 </>
               ) : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Change Password (Optional)</CardTitle>
+            </CardHeader>
+            <CardContent style={styles.form}>
+              <Text maxFontSizeMultiplier={2} style={styles.sectionHint}>
+                Leave these fields blank unless you want to update your account password.
+              </Text>
+              <FormInput
+                control={form.control}
+                name="currentPassword"
+                label="Current Password"
+                secureTextEntry
+                autoCapitalize="none"
+                placeholder="Enter current password"
+              />
+              <FormInput
+                control={form.control}
+                name="newPassword"
+                label="New Password"
+                secureTextEntry
+                autoCapitalize="none"
+                placeholder="At least 8 characters"
+              />
+              <FormInput
+                control={form.control}
+                name="confirmPassword"
+                label="Confirm New Password"
+                secureTextEntry
+                autoCapitalize="none"
+                placeholder="Re-enter new password"
+              />
 
               <Button
                 variant="accent"
@@ -275,5 +372,9 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   form: { gap: 14 },
+  sectionHint: {
+    fontSize: 13,
+    lineHeight: 18.5,
+    color: colors.mutedForeground,
+  },
 })
-

@@ -2,7 +2,12 @@ import { useState } from 'react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { AlertCircle, ShieldAlert } from 'lucide-react-native'
 import { Platform, StyleSheet, Text, View } from 'react-native'
-import { useRegisterInvited, useValidateInvitation } from '@/api/authApi'
+import {
+  getDashboardRouteForRole,
+  useRegisterInvited,
+  useValidateInvitation,
+} from '@/api/authApi'
+import { USE_MOCK_DB, extract_message } from '@/api/client'
 import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -16,7 +21,7 @@ const MIN_TAP = Platform.OS === 'android' ? 48 : 44
 export default function RegisterInvitedScreen() {
   const { token = '' } = useLocalSearchParams<{ token?: string }>()
   const router = useRouter()
-  const { login } = useAuth()
+  const { setSession } = useAuth()
   const validationQuery = useValidateInvitation(token)
   const registerMutation = useRegisterInvited()
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -24,11 +29,20 @@ export default function RegisterInvitedScreen() {
   const handleSubmit = async (values: RegisterValues) => {
     setSubmitError(null)
     try {
-      const user = await registerMutation.mutateAsync({ token, ...values })
-      login(user)
-      router.replace('/workspace/student')
+      const session = await registerMutation.mutateAsync({
+        token,
+        fullName: values.fullName,
+        email: values.email,
+        phone: values.phone,
+        password: values.password,
+      })
+      await setSession(session.user, {
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+      })
+      router.replace(getDashboardRouteForRole(session.user.role) as never)
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Unable to complete registration.')
+      setSubmitError(extract_message(err, 'Unable to complete registration.'))
     }
   }
 
@@ -44,7 +58,9 @@ export default function RegisterInvitedScreen() {
         <CardHeader>
           <CardTitle>Complete Student Account</CardTitle>
           <CardDescription>
-            {token ? `Invitation token: ${token}` : 'No invitation token provided'}
+            {token
+              ? 'Complete your details below to link your enquiry.'
+              : 'Open your personalized advisor invitation link to continue.'}
           </CardDescription>
         </CardHeader>
         <CardContent style={styles.body}>
@@ -55,25 +71,27 @@ export default function RegisterInvitedScreen() {
                 Invitation Token Required
               </Text>
               <Text style={styles.noticeText} maxFontSizeMultiplier={2}>
-                Ask your FESHIA advisor for your personalized registration link, or preview the
-                sample student invitation below.
+                Ask your FESHIA advisor for your personalized registration link to link your
+                enquiry to a student account.
               </Text>
               <View style={styles.actionStack}>
+                {USE_MOCK_DB ? (
+                  <Button
+                    variant="outline"
+                    fullWidth
+                    accessibilityLabel="Preview sample student invitation for Daniel Boateng"
+                    onPress={() =>
+                      router.replace({
+                        pathname: '/auth/register',
+                        params: { token: 'fsh-inv-daniel-2026' },
+                      })
+                    }
+                  >
+                    Preview Demo Invitation (Daniel Boateng)
+                  </Button>
+                ) : null}
                 <Button
-                  variant="outline"
-                  fullWidth
-                  accessibilityLabel="Preview sample student invitation for Daniel Boateng"
-                  onPress={() =>
-                    router.replace({
-                      pathname: '/auth/register',
-                      params: { token: 'fsh-inv-daniel-2026' },
-                    })
-                  }
-                >
-                  Preview Demo Invitation (Daniel Boateng)
-                </Button>
-                <Button
-                  variant="ghost"
+                  variant={USE_MOCK_DB ? 'ghost' : 'outline'}
                   size="sm"
                   fullWidth
                   style={styles.touchBtn}
@@ -132,21 +150,23 @@ export default function RegisterInvitedScreen() {
                 >
                   Return to Sign In
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  fullWidth
-                  style={styles.touchBtn}
-                  accessibilityLabel="Preview sample valid invitation"
-                  onPress={() =>
-                    router.replace({
-                      pathname: '/auth/register',
-                      params: { token: 'fsh-inv-daniel-2026' },
-                    })
-                  }
-                >
-                  Preview Sample Invitation
-                </Button>
+                {USE_MOCK_DB ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    fullWidth
+                    style={styles.touchBtn}
+                    accessibilityLabel="Preview sample valid invitation"
+                    onPress={() =>
+                      router.replace({
+                        pathname: '/auth/register',
+                        params: { token: 'fsh-inv-daniel-2026' },
+                      })
+                    }
+                  >
+                    Preview Sample Invitation
+                  </Button>
+                ) : null}
               </View>
             </View>
           ) : (

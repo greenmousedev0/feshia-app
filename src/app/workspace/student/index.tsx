@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router'
 import { Bell, Calendar, ChevronRight, FileText, MessageSquare } from 'lucide-react-native'
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { extract_message } from '@/api/client'
 import { useStudentDashboard } from '@/api/studentApi'
 import { RoleGuard } from '@/components/shared/RoleGuard'
 import { Button } from '@/components/ui/Button'
@@ -17,17 +18,34 @@ const MIN_TAP = Platform.OS === 'android' ? 48 : 44
 export default function StudentDashboardScreen() {
   const router = useRouter()
   const { user } = useAuth()
-  const { data, isLoading, isError, refetch } = useStudentDashboard(user?.id ?? '')
+  const { data, error, isLoading, isError, isRefetching, refetch } = useStudentDashboard(
+    user?.id ?? '',
+  )
 
-  const unreadCount = (data?.notifications ?? []).filter((n) => !n.isRead).length
-  const activeAppointmentsCount = (data?.appointments ?? []).filter(
-    (a) => a.status !== 'CANCELLED',
-  ).length
+  const unreadCount =
+    data?.summary?.unreadNotifications ??
+    (data?.notifications ?? []).filter((n) => !n.isRead).length
+  const totalEnquiriesCount = data?.summary?.totalEnquiries ?? data?.enquiries.length ?? 0
+  const activeAppointmentsCount =
+    data?.summary?.upcomingAppointments ??
+    (data?.appointments ?? []).filter((a) => a.status !== 'CANCELLED').length
+  const submittedBlogsCount = data?.summary?.submittedBlogs ?? data?.blogs.length ?? 0
 
   return (
     <RoleGuard allowedRoles={['REGISTERED_STUDENT']}>
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <ScrollView contentContainerStyle={styles.container}>
+        <ScrollView
+          contentContainerStyle={styles.container}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefetching}
+              onRefresh={() => {
+                void refetch()
+              }}
+              tintColor={colors.accent}
+            />
+          }
+        >
           <ScreenHeader
             title={`Welcome, ${user?.name?.split(' ')[0] ?? 'Student'}`}
             description="Track linked enquiries, consultation slots, and submitted student stories."
@@ -61,7 +79,10 @@ export default function StudentDashboardScreen() {
           ) : isError || !data ? (
             <EmptyState
               title="Unable to Load Workspace"
-              description="We could not retrieve your enquiries and appointments. Check your connection and try again."
+              description={extract_message(
+                error,
+                'We could not retrieve your enquiries and appointments. Check your connection and try again.',
+              )}
               action={
                 <Button
                   variant="accent"
@@ -79,9 +100,9 @@ export default function StudentDashboardScreen() {
               <View style={styles.summaryGrid}>
                 <SummaryTile
                   label="Linked Enquiries"
-                  value={data.enquiries.length}
+                  value={totalEnquiriesCount}
                   icon={MessageSquare}
-                  accessibilityLabel={`${data.enquiries.length} linked enquiries${data.enquiries[0] ? ', open latest enquiry' : ''}`}
+                  accessibilityLabel={`${totalEnquiriesCount} linked enquiries${data.enquiries[0] ? ', open latest enquiry' : ''}`}
                   onPress={
                     data.enquiries[0]
                       ? () => router.push(`/workspace/student/enquiries/${data.enquiries[0].id}`)
@@ -97,16 +118,16 @@ export default function StudentDashboardScreen() {
                 />
                 <SummaryTile
                   label="Submitted Blogs"
-                  value={data.blogs.length}
+                  value={submittedBlogsCount}
                   icon={FileText}
-                  accessibilityLabel={`${data.blogs.length} submitted blogs, open student stories`}
+                  accessibilityLabel={`${submittedBlogsCount} submitted blogs, open student stories`}
                   onPress={() => router.push('/workspace/student/blogs')}
                 />
                 <SummaryTile
-                  label="Notifications"
-                  value={data.notifications.length}
+                  label="Unread Alerts"
+                  value={unreadCount}
                   icon={Bell}
-                  accessibilityLabel={`${data.notifications.length} notifications, open notifications`}
+                  accessibilityLabel={`${unreadCount} unread notifications, open notifications`}
                   onPress={() => router.push('/workspace/notifications')}
                 />
               </View>
@@ -135,7 +156,7 @@ export default function StudentDashboardScreen() {
                   <View style={styles.sectionHeaderRow}>
                     <CardTitle>Your Linked Enquiries</CardTitle>
                     <Text maxFontSizeMultiplier={2} style={styles.sectionCount}>
-                      {data.enquiries.length} total
+                      {totalEnquiriesCount} total
                     </Text>
                   </View>
                 </CardHeader>

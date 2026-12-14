@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { StyleSheet, View } from 'react-native'
+import { usePublicCountries } from '@/api/publicApi'
 import type { EnquiryContextPrefill } from '@/store/uiStore'
 import { FormInput } from '@/components/forms/FormInput'
 import { FormSelect } from '@/components/forms/FormSelect'
@@ -28,9 +29,9 @@ const enquirySchema = z.object({
 
 export type EnquiryFormValues = z.infer<typeof enquirySchema>
 
-const COUNTRY_OPTIONS = [
+const FALLBACK_COUNTRY_OPTIONS = [
   { label: 'United Kingdom', value: 'United Kingdom' },
-  { label: 'United States of America', value: 'United States of America' },
+  { label: 'United States', value: 'United States' },
   { label: 'Canada', value: 'Canada' },
   { label: 'Germany', value: 'Germany' },
   { label: 'China', value: 'China' },
@@ -55,6 +56,23 @@ export function EnquiryForm({
   onSubmit: (values: EnquiryFormValues) => void | Promise<void>
   onCancel: () => void
 }) {
+  const countriesQuery = usePublicCountries()
+  const countryOptions = useMemo(() => {
+    const apiCountries = countriesQuery.data?.countries ?? []
+    const baseList =
+      apiCountries.length > 0
+        ? apiCountries.map((c) => ({ label: c, value: c }))
+        : FALLBACK_COUNTRY_OPTIONS
+    const prefillCountry = prefill.destinationCountry?.trim()
+    if (
+      prefillCountry &&
+      !baseList.some((o) => o.value.toLowerCase() === prefillCountry.toLowerCase())
+    ) {
+      return [{ label: prefillCountry, value: prefillCountry }, ...baseList]
+    }
+    return baseList
+  }, [countriesQuery.data, prefill.destinationCountry])
+
   const form = useForm<EnquiryFormValues>({
     resolver: zodResolver(enquirySchema),
     defaultValues: {
@@ -128,7 +146,7 @@ export function EnquiryForm({
         name="destinationCountry"
         label="Destination Country"
         required
-        options={COUNTRY_OPTIONS}
+        options={countryOptions}
       />
       <FormSelect
         control={form.control}
@@ -164,7 +182,12 @@ export function EnquiryForm({
         description="I consent to FESHIA processing my personal information to respond to my study abroad enquiry in accordance with NDPA privacy rules."
       />
       <View style={styles.actions}>
-        <Button variant="outline" onPress={onCancel} style={styles.actionBtn}>
+        <Button
+          variant="outline"
+          onPress={onCancel}
+          style={styles.actionBtn}
+          accessibilityLabel="Cancel enquiry"
+        >
           Cancel
         </Button>
         <Button
@@ -172,6 +195,7 @@ export function EnquiryForm({
           loading={isPending}
           onPress={() => form.handleSubmit(onSubmit)()}
           style={styles.actionBtn}
+          accessibilityLabel="Submit enquiry"
         >
           Submit Enquiry
         </Button>

@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router'
 import { AlertCircle } from 'lucide-react-native'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { getDashboardRouteForRole, useLogin } from '@/api/authApi'
+import { USE_MOCK_DB, extract_message } from '@/api/client'
 import { mockUsers } from '@/api/mockDb'
 import { DemoAccountsCard } from '@/app/(tabs)/_components/PortalCards'
 import { FormInput } from '@/components/forms/FormInput'
@@ -28,7 +29,7 @@ type LoginValues = z.infer<typeof loginSchema>
 
 export default function LoginScreen() {
   const router = useRouter()
-  const { login } = useAuth()
+  const { setSession } = useAuth()
   const loginMutation = useLogin()
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -45,18 +46,25 @@ export default function LoginScreen() {
   const handleLogin = async (values: LoginValues) => {
     setFormError(null)
     try {
-      const user = await loginMutation.mutateAsync(values)
-      login(user)
-      router.replace(getDashboardRouteForRole(user.role) as never)
+      const session = await loginMutation.mutateAsync(values)
+      await setSession(session.user, {
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+      })
+      router.replace(getDashboardRouteForRole(session.user.role) as never)
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Unable to sign in. Please try again.')
+      setFormError(extract_message(err, 'Invalid email or password'))
     }
   }
 
-  const quickLogin = (email: string) => {
+  const quickLogin = async (email: string) => {
+    if (!USE_MOCK_DB) return
     const user = mockUsers.find((u) => u.email === email)
     if (!user) return
-    login(user)
+    await setSession(user, {
+      accessToken: `mock-access-${user.id}`,
+      refreshToken: `mock-refresh-${user.id}`,
+    })
     router.replace(getDashboardRouteForRole(user.role) as never)
   }
 
@@ -73,7 +81,9 @@ export default function LoginScreen() {
         <CardHeader>
           <CardTitle>Account Credentials</CardTitle>
           <CardDescription>
-            Sign in with your registered email, or test a role workspace below.
+            {USE_MOCK_DB
+              ? 'Sign in with your registered email, or test a role workspace below.'
+              : 'Sign in with your registered email and password.'}
           </CardDescription>
         </CardHeader>
         <CardContent style={styles.form}>
@@ -116,10 +126,12 @@ export default function LoginScreen() {
               accessibilityLabel="Have an invitation link? Register student account"
               style={({ pressed }) => [styles.linkBtn, pressed && styles.pressed]}
               onPress={() =>
-                router.push({
-                  pathname: '/auth/register',
-                  params: { token: 'fsh-inv-daniel-2026' },
-                })
+                USE_MOCK_DB
+                  ? router.push({
+                      pathname: '/auth/register',
+                      params: { token: 'fsh-inv-daniel-2026' },
+                    })
+                  : router.push('/auth/register')
               }
             >
               <Text style={styles.mutedLink} maxFontSizeMultiplier={2}>
@@ -149,15 +161,17 @@ export default function LoginScreen() {
         </CardContent>
       </Card>
 
-      <View style={styles.demoSection}>
-        <Text style={styles.sectionLabel} maxFontSizeMultiplier={2}>
-          Quick Role Preview
-        </Text>
-        <DemoAccountsCard
-          accounts={demoAccounts}
-          onQuickLogin={(acc) => quickLogin(acc.email)}
-        />
-      </View>
+      {USE_MOCK_DB ? (
+        <View style={styles.demoSection}>
+          <Text style={styles.sectionLabel} maxFontSizeMultiplier={2}>
+            Quick Role Preview
+          </Text>
+          <DemoAccountsCard
+            accounts={demoAccounts}
+            onQuickLogin={(acc) => void quickLogin(acc.email)}
+          />
+        </View>
+      ) : null}
     </KeyboardAwareScreen>
   )
 }

@@ -1,13 +1,16 @@
-import { useEffect, useState } from 'react'
-import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
+import { useState } from 'react'
+import { Alert, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CheckCircle2, Sparkles, X } from 'lucide-react-native'
+import { extract_message } from '@/api/client'
 import { useSubmitEnquiry } from '@/api/publicApi'
 import { useUiStore } from '@/store/uiStore'
 import { colors, radii } from '@/theme/tokens'
 import { Button } from '@/components/ui/Button'
 import { EnquiryForm, type EnquiryFormValues } from './EnquiryForm'
+
+const MIN_TAP = Platform.OS === 'android' ? 48 : 44
 
 export function EnquiryModal() {
   const { enquiryModalOpen, enquiryPrefill, closeEnquiryModal } = useUiStore()
@@ -16,12 +19,11 @@ export function EnquiryModal() {
   const [submittedRef, setSubmittedRef] = useState<string | null>(null)
   const [duplicateNote, setDuplicateNote] = useState(false)
 
-  useEffect(() => {
-    if (enquiryModalOpen) {
-      setSubmittedRef(null)
-      setDuplicateNote(false)
-    }
-  }, [enquiryModalOpen])
+  const handleClose = () => {
+    setSubmittedRef(null)
+    setDuplicateNote(false)
+    closeEnquiryModal()
+  }
 
   const handleSubmit = async (values: EnquiryFormValues) => {
     try {
@@ -32,10 +34,10 @@ export function EnquiryModal() {
         intake: values.intake || null,
         source: enquiryPrefill.source,
       })
-      setSubmittedRef(res.enquiry.referenceNumber)
-      setDuplicateNote(res.duplicateDetected)
+      setSubmittedRef(res.referenceNumber)
+      setDuplicateNote(Boolean(res.duplicateDetected))
     } catch (err) {
-      Alert.alert('Submission Failed', err instanceof Error ? err.message : 'Please try again')
+      Alert.alert('Submission Failed', extract_message(err, 'Please try again'))
     }
   }
 
@@ -44,7 +46,7 @@ export function EnquiryModal() {
       visible={enquiryModalOpen}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={closeEnquiryModal}
+      onRequestClose={handleClose}
     >
       <View style={[styles.root, { paddingTop: Math.max(insets.top, 0) }]}>
         <View style={styles.header}>
@@ -56,7 +58,13 @@ export function EnquiryModal() {
                 : 'Study Abroad Enquiry'}
             </Text>
           </View>
-          <Pressable accessibilityLabel="Close enquiry modal" onPress={closeEnquiryModal} hitSlop={8}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close enquiry modal"
+            onPress={handleClose}
+            style={{ minWidth: MIN_TAP, minHeight: MIN_TAP, alignItems: 'center', justifyContent: 'center' }}
+            hitSlop={4}
+          >
             <X size={22} color={colors.mutedForeground} />
           </Pressable>
         </View>
@@ -89,7 +97,7 @@ export function EnquiryModal() {
               <Text style={styles.successSub}>
                 Watch your inbox for an email from our Customer Representative with your single-use FESHIA registration link.
               </Text>
-              <Button variant="primary" onPress={closeEnquiryModal} style={styles.doneBtn}>
+              <Button variant="primary" onPress={handleClose} style={styles.doneBtn}>
                 Done
               </Button>
             </View>
@@ -98,7 +106,7 @@ export function EnquiryModal() {
               prefill={enquiryPrefill}
               isPending={submitMutation.isPending}
               onSubmit={handleSubmit}
-              onCancel={closeEnquiryModal}
+              onCancel={handleClose}
             />
           )}
         </KeyboardAwareScrollView>

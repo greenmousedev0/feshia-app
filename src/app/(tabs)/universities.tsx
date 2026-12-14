@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useRouter } from 'expo-router'
 import { MapPin, Search, X } from 'lucide-react-native'
 import {
@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { useUniversities } from '@/api/publicApi'
+import { usePublicCountries, useUniversities } from '@/api/publicApi'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
@@ -21,13 +21,21 @@ import { useUiStore } from '@/store/uiStore'
 import { colors, radii } from '@/theme/tokens'
 
 const MIN_TAP = Platform.OS === 'android' ? 48 : 44
-const COUNTRIES = ['ALL', 'United Kingdom', 'United States', 'Canada', 'Germany', 'China', 'Russia']
+const FALLBACK_COUNTRIES = ['United Kingdom', 'United States', 'Canada', 'Germany', 'China', 'Russia']
 
 export default function UniversitiesScreen() {
   const router = useRouter()
   const openEnquiryModal = useUiStore((s) => s.openEnquiryModal)
   const [search, setSearch] = useState('')
   const [country, setCountry] = useState('ALL')
+
+  const countriesQuery = usePublicCountries()
+  const countryChips = useMemo(() => {
+    const list = countriesQuery.data?.countries?.length
+      ? countriesQuery.data.countries
+      : FALLBACK_COUNTRIES
+    return ['ALL', ...list]
+  }, [countriesQuery.data])
 
   const universitiesQuery = useUniversities({ search, country })
   const universities = universitiesQuery.data ?? []
@@ -74,7 +82,7 @@ export default function UniversitiesScreen() {
           style={styles.chipsWrap}
           keyboardShouldPersistTaps="handled"
         >
-          {COUNTRIES.map((c) => {
+          {countryChips.map((c) => {
             const active = country === c
             const label = c === 'ALL' ? 'All Countries' : c
             return (

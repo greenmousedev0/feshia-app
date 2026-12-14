@@ -1,12 +1,26 @@
-import { useState } from 'react'
-import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useRef, useState } from 'react'
+import {
+  ActivityIndicator,
+  FlatList,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native'
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AlertTriangle, Bot, Send, X } from 'lucide-react-native'
-import { useUiStore } from '@/store/uiStore'
+import { extract_message } from '@/api/client'
+import { DEFAULT_AI_DISCLAIMER, useAiChat } from '@/api/publicApi'
+import { useUiStore, type ChatMessage } from '@/store/uiStore'
 import { colors, radii } from '@/theme/tokens'
 import { Input } from '@/components/ui/Input'
 import { ChatMessageBubble } from './ChatMessageBubble'
+
+const MIN_TAP = Platform.OS === 'android' ? 48 : 44
 
 const QUICK_PROMPTS = [
   'UK Master’s with WAEC English?',
@@ -14,54 +28,59 @@ const QUICK_PROMPTS = [
   'Canada study permit funds',
 ]
 
-function buildAssistantReply(prompt: string) {
-  const q = prompt.toLowerCase()
-  if (q.includes('germany')) {
-    return {
-      content:
-        'Public universities in Germany (e.g. TU Munich, RWTH Aachen) generally charge €0–€300 semester contributions. You will need APS/uni-assist verification and a Blocked Account (€11,904/year) for your visa.',
-      sources: [{ label: 'Germany Destination Guide', url: 'https://www.daad.de' }],
-    }
-  }
-  if (q.includes('canada')) {
-    return {
-      content:
-        'Canadian study permits require a Letter of Acceptance (LOA) from a DLI, a Provincial Attestation Letter (PAL), and proof of living funds (CAD 20,635+ plus tuition).',
-      sources: [{ label: 'IRCC Study Permit Overview', url: 'https://www.canada.ca' }],
-    }
-  }
-  return {
-    content:
-      'Many UK partner institutions (such as Coventry University and University of Portsmouth) accept WAEC/NECO English C6+ for eligible applicants. Speak with a FESHIA consultant to confirm current entry criteria for your target intake.',
-    sources: [{ label: 'FESHIA Cached University Directory', url: 'https://feshia.com' }],
-  }
-}
-
 export function AiChatbotSheet() {
-  const { isChatOpen, closeChat, chatMessages, addChatMessage, openEnquiryModal } = useUiStore()
+  const { isChatOpen, closeChat, chatMessages, addChatMessage, openEnquiryModal } =
+    useUiStore()
   const insets = useSafeAreaInsets()
   const [input, setInput] = useState('')
+  const [sessionId, setSessionId] = useState<string | undefined>(undefined)
+  const [chatError, setChatError] = useState<string | null>(null)
+  const listRef = useRef<FlatList<ChatMessage>>(null)
+  const msgCounterRef = useRef(0)
+  const chatMutation = useAiChat()
 
-  const handleSend = (text?: string) => {
+  const nextId = (prefix: string) => {
+    msgCounterRef.current += 1
+    return `${prefix}-${msgCounterRef.current}`
+  }
+
+  const handleSend = async (text?: string) => {
     const query = (text ?? input).trim()
-    if (!query) return
-    addChatMessage({ id: `user-${Date.now()}`, role: 'user', content: query })
-    setInput('')
+    if (!query || chatMutation.isPending) return
 
-    const reply = buildAssistantReply(query)
-    setTimeout(() => {
+    setChatError(null)
+    addChatMessage({ id: nextId('user'), role: 'user', content: query })
+    if (!text) setInput('')
+
+    try {
+      const res = await chatMutation.mutateAsync({
+        message: query,
+        sessionId,
+      })
+      if (res.sessionId) {
+        setSessionId(res.sessionId)
+      }
       addChatMessage({
-        id: `bot-${Date.now()}`,
+        id: nextId('bot'),
         role: 'assistant',
-        content: reply.content,
-        sources: reply.sources,
+        content:
+          res.reply ||
+          'I could not generate a response right now. Please try rephrasing or speak with a consultant.',
+        sources: res.sources,
         showConsultantCta: true,
       })
-    }, 250)
+    } catch (err) {
+      setChatError(extract_message(err, 'Unable to reach FESHIA AI right now.'))
+    }
   }
 
   return (
-    <Modal visible={isChatOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeChat}>
+    <Modal
+      visible={isChatOpen}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={closeChat}
+    >
       <KeyboardAvoidingView
         style={[styles.root, { paddingTop: Math.max(insets.top, 0) }]}
         behavior="padding"
@@ -77,23 +96,29 @@ export function AiChatbotSheet() {
               <Text style={styles.headerSub}>Grounded study abroad guidance</Text>
             </View>
           </View>
-          <Pressable accessibilityLabel="Close AI assistant" onPress={closeChat} hitSlop={8}>
-            <X size={22} color={colors.mutedForeground} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close AI assistant"
+            onPress={closeChat}
+            style={styles.closeBtn}
+            hitSlop={4}
+          >
+            <X size={22} color="#CBD5E1" />
           </Pressable>
         </View>
 
-        <View style={styles.disclaimer}>
+        <View style={styles.disclaimer} accessibilityRole="text">
           <AlertTriangle size={14} color={colors.warning} />
-          <Text style={styles.disclaimerText}>
-            Informational only — AI guidance does not guarantee admission or visa approval.
-          </Text>
+          <Text style={styles.disclaimerText}>{DEFAULT_AI_DISCLAIMER}</Text>
         </View>
 
         <FlatList
+          ref={listRef}
           data={chatMessages}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.messages}
           keyboardDismissMode="interactive"
+          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
           renderItem={({ item }) => (
             <ChatMessageBubble
               msg={item}
@@ -103,12 +128,35 @@ export function AiChatbotSheet() {
               }}
             />
           )}
+          ListFooterComponent={
+            chatMutation.isPending ? (
+              <View style={styles.typingRow}>
+                <ActivityIndicator size="small" color={colors.accent} />
+                <Text style={styles.typingText}>FESHIA AI is thinking...</Text>
+              </View>
+            ) : chatError ? (
+              <View style={styles.errorBox} accessibilityRole="alert">
+                <Text style={styles.errorText}>{chatError}</Text>
+              </View>
+            ) : undefined
+          }
         />
 
         <View style={styles.quickWrap}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickScroll}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.quickScroll}
+          >
             {QUICK_PROMPTS.map((q) => (
-              <Pressable key={q} style={styles.quickChip} onPress={() => handleSend(q)}>
+              <Pressable
+                key={q}
+                accessibilityRole="button"
+                accessibilityLabel={`Ask: ${q}`}
+                disabled={chatMutation.isPending}
+                style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}
+                onPress={() => handleSend(q)}
+              >
                 <Text style={styles.quickText}>{q}</Text>
               </Pressable>
             ))}
@@ -120,11 +168,23 @@ export function AiChatbotSheet() {
             containerClassName="flex-1"
             style={styles.input}
             placeholder="Ask about tuition, visas, universities..."
+            accessibilityLabel="Message FESHIA AI Assistant"
             value={input}
             onChangeText={setInput}
             onSubmitEditing={() => handleSend()}
+            editable={!chatMutation.isPending}
           />
-          <Pressable accessibilityLabel="Send message" style={styles.sendBtn} onPress={() => handleSend()}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send message"
+            disabled={chatMutation.isPending || !input.trim()}
+            style={({ pressed }) => [
+              styles.sendBtn,
+              (chatMutation.isPending || !input.trim()) && styles.sendBtnDisabled,
+              pressed && styles.pressed,
+            ]}
+            onPress={() => handleSend()}
+          >
             <Send size={18} color="#FFFFFF" />
           </Pressable>
         </View>
@@ -154,9 +214,15 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
   headerSub: { fontSize: 11, color: '#CBD5E1' },
+  closeBtn: {
+    minWidth: MIN_TAP,
+    minHeight: MIN_TAP,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   disclaimer: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 8,
     paddingHorizontal: 16,
     paddingVertical: 10,
@@ -164,8 +230,23 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.warningBorder,
   },
-  disclaimerText: { flex: 1, fontSize: 11, color: colors.warning },
+  disclaimerText: { flex: 1, fontSize: 11.5, lineHeight: 16, color: colors.warning },
   messages: { padding: 16, gap: 12 },
+  typingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 8,
+  },
+  typingText: { fontSize: 12.5, color: colors.mutedForeground },
+  errorBox: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.destructive,
+    borderRadius: radii.md,
+    padding: 10,
+  },
+  errorText: { fontSize: 12.5, color: colors.destructive },
   quickWrap: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
@@ -174,6 +255,8 @@ const styles = StyleSheet.create({
   },
   quickScroll: { paddingHorizontal: 14, gap: 8 },
   quickChip: {
+    minHeight: MIN_TAP,
+    justifyContent: 'center',
     backgroundColor: colors.secondary,
     borderRadius: radii.full,
     paddingHorizontal: 12,
@@ -194,11 +277,13 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1 },
   sendBtn: {
-    width: 42,
-    height: 42,
+    width: MIN_TAP,
+    height: MIN_TAP,
     borderRadius: radii.md,
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  sendBtnDisabled: { opacity: 0.5 },
+  pressed: { opacity: 0.85 },
 })

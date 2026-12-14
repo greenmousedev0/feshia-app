@@ -22,7 +22,7 @@ export default function HomeScreen() {
   const trimmedQuery = searchQuery.trim()
 
   const universitiesQuery = useUniversities(
-    trimmedQuery ? { search: trimmedQuery } : undefined,
+    trimmedQuery ? { search: trimmedQuery } : { featured: true },
   )
   const destinationsQuery = useDestinations()
 

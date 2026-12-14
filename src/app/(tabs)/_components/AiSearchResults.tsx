@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router'
 import { AlertTriangle, ExternalLink, MapPin, UserRoundCheck } from 'lucide-react-native'
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
-import type { AiDeepSearchResult } from '@/api/publicApi'
+import { DEFAULT_AI_DISCLAIMER, type AiDeepSearchResult } from '@/api/publicApi'
 import type { University } from '@/api/types'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -23,6 +23,10 @@ export function AiSearchResults({
   const router = useRouter()
 
   const handleOpenSource = (url: string) => {
+    if (url.startsWith('/')) {
+      router.push(url as never)
+      return
+    }
     Linking.openURL(url).catch(() => {})
   }
 
@@ -30,7 +34,9 @@ export function AiSearchResults({
     <View style={styles.results}>
       <View style={styles.disclaimer} accessibilityRole="text">
         <AlertTriangle size={16} color={colors.warning} />
-        <Text style={styles.disclaimerText}>{result.disclaimer}</Text>
+        <Text style={styles.disclaimerText}>
+          {result.disclaimer || DEFAULT_AI_DISCLAIMER}
+        </Text>
       </View>
 
       <Card>
@@ -38,26 +44,32 @@ export function AiSearchResults({
           <CardTitle>AI Research Summary</CardTitle>
         </CardHeader>
         <CardContent style={styles.summaryContent}>
-          <Text style={styles.summaryText}>{result.summary}</Text>
+          <Text style={styles.summaryText}>
+            {result.summary || 'No summary returned for this query.'}
+          </Text>
 
-          <View style={styles.sourcesBox}>
-            <Text style={styles.sourcesTitle}>Source References</Text>
-            {result.sources.map((s) => (
-              <Pressable
-                key={s.title}
-                accessibilityRole="link"
-                accessibilityLabel={`Open source ${s.title}`}
-                onPress={() => handleOpenSource(s.url)}
-                style={({ pressed }) => [styles.sourceRow, pressed && styles.pressed]}
-              >
-                <View style={styles.sourceTextCol}>
-                  <Text style={styles.sourceName}>{s.title}</Text>
-                  <Text style={styles.sourceDate}>Synced {formatDate(s.retrievedAt)}</Text>
-                </View>
-                <ExternalLink size={15} color={colors.accent} />
-              </Pressable>
-            ))}
-          </View>
+          {result.sources.length > 0 ? (
+            <View style={styles.sourcesBox}>
+              <Text style={styles.sourcesTitle}>Source References</Text>
+              {result.sources.map((s, idx) => (
+                <Pressable
+                  key={`${s.title}-${idx}`}
+                  accessibilityRole="link"
+                  accessibilityLabel={`Open source ${s.title}`}
+                  onPress={() => handleOpenSource(s.url)}
+                  style={({ pressed }) => [styles.sourceRow, pressed && styles.pressed]}
+                >
+                  <View style={styles.sourceTextCol}>
+                    <Text style={styles.sourceName}>{s.title}</Text>
+                    <Text style={styles.sourceDate}>
+                      Synced {formatDate(s.retrievedAt)}
+                    </Text>
+                  </View>
+                  <ExternalLink size={15} color={colors.accent} />
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
 
           <Button
             variant="accent"
@@ -70,6 +82,52 @@ export function AiSearchResults({
           </Button>
         </CardContent>
       </Card>
+
+      {result.destinations.length > 0 ? (
+        <>
+          <Text style={styles.sectionHeading}>
+            Matched Destinations ({result.destinations.length})
+          </Text>
+          {result.destinations.map((dest) => (
+            <Card key={dest.id}>
+              <CardContent style={styles.uniBody}>
+                <Text style={styles.uniTitle}>{dest.country}</Text>
+                <Text style={styles.uniOverview} numberOfLines={2}>
+                  {dest.tagline}
+                </Text>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  style={styles.touchBtn}
+                  accessibilityLabel={`Explore ${dest.country} destination guide`}
+                  onPress={() => router.push(`/destinations/${dest.slug}`)}
+                >
+                  View Destination Guide
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
+        </>
+      ) : null}
+
+      {result.programmes.length > 0 ? (
+        <>
+          <Text style={styles.sectionHeading}>
+            Matched Programmes ({result.programmes.length})
+          </Text>
+          {result.programmes.map((prog) => (
+            <Card key={prog.id}>
+              <CardContent style={styles.uniBody}>
+                <Text style={styles.uniTitle}>{prog.courseName}</Text>
+                <Text style={styles.programmeLine}>
+                  {prog.level ?? 'Programme'}
+                  {prog.tuition ? ` · ${prog.tuition}` : ' · Tuition unavailable'}
+                </Text>
+              </CardContent>
+            </Card>
+          ))}
+        </>
+      ) : null}
 
       {result.universities.length > 0 ? (
         <Text style={styles.sectionHeading}>
@@ -98,7 +156,9 @@ export function AiSearchResults({
               {leadProgramme ? (
                 <Text style={styles.programmeLine} numberOfLines={2}>
                   {leadProgramme.courseName}
-                  {leadProgramme.tuition ? ` · ${leadProgramme.tuition}` : ''}
+                  {leadProgramme.tuition
+                    ? ` · ${leadProgramme.tuition}`
+                    : ' · Tuition unavailable'}
                 </Text>
               ) : null}
 

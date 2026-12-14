@@ -1,11 +1,16 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { AlertCircle, AlertTriangle, Sparkles } from 'lucide-react-native'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
-import { useAiDeepSearch, type AiDeepSearchResult } from '@/api/publicApi'
-import { db } from '@/api/mockDb'
+import { extract_message } from '@/api/client'
+import {
+  DEFAULT_AI_DISCLAIMER,
+  useAiDeepSearch,
+  usePublicCountries,
+  type AiDeepSearchResult,
+} from '@/api/publicApi'
 import { FormSelect } from '@/components/forms/FormSelect'
 import { FormTextArea } from '@/components/forms/FormTextArea'
 import { KeyboardAwareScreen } from '@/components/layout/KeyboardAwareScreen'
@@ -25,14 +30,13 @@ const searchSchema = z.object({
 
 type SearchValues = z.infer<typeof searchSchema>
 
-const COUNTRY_FILTER_OPTIONS = [
-  { label: 'All Countries', value: 'ALL' },
-  { label: 'United Kingdom', value: 'United Kingdom' },
-  { label: 'United States', value: 'United States' },
-  { label: 'Canada', value: 'Canada' },
-  { label: 'Germany', value: 'Germany' },
-  { label: 'China', value: 'China' },
-  { label: 'Russia', value: 'Russia' },
+const FALLBACK_COUNTRIES = [
+  'United Kingdom',
+  'United States',
+  'Canada',
+  'Germany',
+  'China',
+  'Russia',
 ]
 
 const STARTER_PROMPTS: { label: string; query: string; country: string }[] = [
@@ -61,8 +65,20 @@ const STARTER_PROMPTS: { label: string; query: string; country: string }[] = [
 export default function AiSearchScreen() {
   const openEnquiryModal = useUiStore((s) => s.openEnquiryModal)
   const [result, setResult] = useState<AiDeepSearchResult | null>(null)
+  const [sessionId, setSessionId] = useState<string | undefined>(undefined)
   const [searchError, setSearchError] = useState<string | null>(null)
   const searchMutation = useAiDeepSearch()
+  const countriesQuery = usePublicCountries()
+
+  const countryFilterOptions = useMemo(() => {
+    const list = countriesQuery.data?.countries?.length
+      ? countriesQuery.data.countries
+      : FALLBACK_COUNTRIES
+    return [
+      { label: 'All Countries', value: 'ALL' },
+      ...list.map((c) => ({ label: c, value: c })),
+    ]
+  }, [countriesQuery.data])
 
   const form = useForm<SearchValues>({
     resolver: zodResolver(searchSchema),
@@ -75,13 +91,21 @@ export default function AiSearchScreen() {
   const onSearch = async (values: SearchValues) => {
     setSearchError(null)
     try {
-      const res = await searchMutation.mutateAsync(values)
+      const res = await searchMutation.mutateAsync({
+        query: values.query.trim(),
+        country: values.country,
+        sessionId,
+      })
+      if (res.sessionId) {
+        setSessionId(res.sessionId)
+      }
       setResult(res)
     } catch (err) {
       setSearchError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to complete AI Deep Search right now. Please try again.',
+        extract_message(
+          err,
+          'Unable to complete AI Deep Search right now. Please try again.',
+        ),
       )
     }
   }
@@ -145,7 +169,7 @@ export default function AiSearchScreen() {
             control={form.control}
             name="country"
             label="Filter by Destination"
-            options={COUNTRY_FILTER_OPTIONS}
+            options={countryFilterOptions}
           />
           <Button
             variant="accent"
@@ -182,7 +206,7 @@ export default function AiSearchScreen() {
       {!result ? (
         <View style={styles.disclaimer}>
           <AlertTriangle size={16} color={colors.warning} />
-          <Text style={styles.disclaimerText}>{db.settings.aiDisclaimerText}</Text>
+          <Text style={styles.disclaimerText}>{DEFAULT_AI_DISCLAIMER}</Text>
         </View>
       ) : null}
 

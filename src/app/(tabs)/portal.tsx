@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router'
 import { Link2, LogIn } from 'lucide-react-native'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { getDashboardRouteForRole } from '@/api/authApi'
+import { getDashboardRouteForRole, useLogout } from '@/api/authApi'
+import { USE_MOCK_DB } from '@/api/client'
 import { mockUsers } from '@/api/mockDb'
 import { BrandLogo } from '@/components/shared/BrandLogo'
 import { Button } from '@/components/ui/Button'
@@ -14,7 +15,8 @@ import { ActiveProfileCard, DemoAccountsCard } from './_components/PortalCards'
 
 export default function PortalScreen() {
   const router = useRouter()
-  const { user, isAuthenticated, login, logout } = useAuth()
+  const { user, isAuthenticated, setSession } = useAuth()
+  const logoutMutation = useLogout()
 
   const demoAccounts = mockUsers.filter(
     (u, idx, arr) => arr.findIndex((x) => x.role === u.role) === idx,
@@ -32,12 +34,17 @@ export default function PortalScreen() {
           description={
             isAuthenticated
               ? 'Open your role workspace, check alerts, or update your profile.'
-              : 'Sign in to track your admissions enquiry or test any staff workspace below.'
+              : USE_MOCK_DB
+                ? 'Sign in to track your admissions enquiry or test any staff workspace below.'
+                : 'Sign in to track your admissions enquiry or access your FESHIA workspace.'
           }
         />
 
         {isAuthenticated && user ? (
-          <ActiveProfileCard user={user} onLogout={logout} />
+          <ActiveProfileCard
+            user={user}
+            onLogout={() => void logoutMutation.mutateAsync()}
+          />
         ) : (
           <Card>
             <CardHeader>
@@ -69,33 +76,46 @@ export default function PortalScreen() {
               <Button
                 variant="outline"
                 fullWidth
-                accessibilityLabel="Use sample advisor invitation link to register"
+                accessibilityLabel={
+                  USE_MOCK_DB
+                    ? 'Use sample advisor invitation link to register'
+                    : 'Register with your advisor invitation link'
+                }
                 icon={<Link2 size={16} color={colors.foreground} />}
                 onPress={() =>
-                  router.push({
-                    pathname: '/auth/register',
-                    params: { token: 'fsh-inv-daniel-2026' },
-                  })
+                  USE_MOCK_DB
+                    ? router.push({
+                        pathname: '/auth/register',
+                        params: { token: 'fsh-inv-daniel-2026' },
+                      })
+                    : router.push('/auth/register')
                 }
               >
-                Use Sample Invitation Link
+                {USE_MOCK_DB ? 'Use Sample Invitation Link' : 'Register with Invitation Link'}
               </Button>
             </CardContent>
           </Card>
         )}
 
-        <View style={styles.demoSection}>
-          <Text style={styles.sectionLabel} maxFontSizeMultiplier={2}>
-            Quick Role Preview
-          </Text>
-          <DemoAccountsCard
-            accounts={demoAccounts}
-            onQuickLogin={(acc) => {
-              login(acc)
-              router.push(getDashboardRouteForRole(acc.role) as never)
-            }}
-          />
-        </View>
+        {USE_MOCK_DB ? (
+          <View style={styles.demoSection}>
+            <Text style={styles.sectionLabel} maxFontSizeMultiplier={2}>
+              Quick Role Preview
+            </Text>
+            <DemoAccountsCard
+              accounts={demoAccounts}
+              onQuickLogin={(acc) => {
+                void (async () => {
+                  await setSession(acc, {
+                    accessToken: `mock-access-${acc.id}`,
+                    refreshToken: `mock-refresh-${acc.id}`,
+                  })
+                  router.push(getDashboardRouteForRole(acc.role) as never)
+                })()
+              }}
+            />
+          </View>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   )
